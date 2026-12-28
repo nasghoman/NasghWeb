@@ -282,30 +282,6 @@
       background: #ffffff;
     }
 
-    .actions-row {
-      margin-top: 12px;
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .phone-input {
-      padding: 8px 12px;
-      border-radius: 999px;
-      border: 1px solid #cfd8dc;
-      font-size: 13px;
-      min-width: 190px;
-      outline: none;
-      background: #f9fffb;
-    }
-
-    .phone-input:focus {
-      border-color: var(--nasgh-green);
-      box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.18);
-      background: #ffffff;
-    }
-
     .plant-form {
       display: grid;
       grid-template-columns: 1fr;
@@ -573,7 +549,7 @@
         <img src="images/nasgh-logo.png" alt="NASGH logo" class="logo-img" />
         <div>
           <div class="logo-text-main">NASGH نسغ</div>
-          <div class="logo-text-sub">قراءة دقيقة… توصية ذكية… محصول أفضل.</div>
+          <div class="logo-text-sub">حين تتحدث التربة ......نسغ يترجمها</div>
         </div>
       </div>
       <div class="topbar-right">
@@ -584,7 +560,7 @@
 
     <div class="card">
       <h1>لوحة قراءات نَسغ</h1>
-      <div class="subtitle">اتصال مباشر مع عصا نَسغ وسحابة Firebase</div>
+      <div class="subtitle">اتصال مباشر مع عصا نَسغ</div>
 
       <div id="status">الحالة: غير متصل</div>
 
@@ -596,7 +572,7 @@
         <div class="progress-track">
           <div id="progressFill" class="progress-fill"></div>
         </div>
-        <div class="telemetry-meta" id="telemetryMeta">المصدر: Firebase — آخر تحديث: —</div>
+        <div class="telemetry-meta" id="telemetryMeta">المصدر: السحابة — آخر تحديث: —</div>
       </div>
 
       <button id="connectBtn" class="btn">اتصال بعصا نَسغ</button>
@@ -711,20 +687,10 @@
         </tbody>
       </table>
 
-      <div class="actions-row">
-        <button id="saveSessionBtn" class="btn" type="button">حفظ هذه البيانات في الداشبورد</button>
-        <input
-          id="whatsappPhoneInput"
-          class="phone-input"
-          type="tel"
-          placeholder="+9689xxxxxxx"
-        />
-        <button id="sendWhatsappBtn" class="btn secondary" type="button">
-          إرسال التقرير عبر واتساب
-        </button>
-      </div>
+      <button id="saveSessionBtn" class="btn" style="margin-top: 12px;" type="button">
+        حفظ هذه البيانات في الداشبورد
+      </button>
       <div class="ai-status" id="saveStatus"></div>
-      <div class="ai-status" id="whatsappStatus"></div>
     </div>
   </div>
 
@@ -783,7 +749,7 @@
   <script>
     const SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
     const CHARACTERISTIC_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
-    const FIREBASE_BASE_URL = "https://graduation-d7fb6-default-rtdb.firebaseio.com";
+    const TELEMETRY_BASE_URL = "https://graduation-d7fb6-default-rtdb.firebaseio.com";
     const BATCH_TARGET_COUNT = 30;
     const EMA_SPAN_BG = 5;
     const TEN_MINUTES_MS = 10 * 60 * 1000;
@@ -793,7 +759,6 @@
     const AI_API_URL = "/api/nasgh-ai";
     const TARGETS_API_URL = "/api/nasgh-targets";
     const CHAT_API_URL = "/api/nasgh-chat";
-    const WHATSAPP_API_URL = "/api/whatsapp-report";
 
     let device = null;
     let characteristic = null;
@@ -822,9 +787,6 @@
     const aiBtn = document.getElementById("aiBtn");
     const saveSessionBtn = document.getElementById("saveSessionBtn");
     const saveStatusEl = document.getElementById("saveStatus");
-    const whatsappPhoneInput = document.getElementById("whatsappPhoneInput");
-    const sendWhatsappBtn = document.getElementById("sendWhatsappBtn");
-    const whatsappStatusEl = document.getElementById("whatsappStatus");
 
     const plantNameInput = document.getElementById("plantNameInput");
     const plantStageSelect = document.getElementById("plantStageSelect");
@@ -861,7 +823,7 @@
         scanStateBadgeEl.textContent = "جاهز";
       }
 
-      telemetryMetaEl.textContent = `المصدر: Firebase — آخر تحديث: ${timestampText || "—"}`;
+      telemetryMetaEl.textContent = `المصدر: السحابة — آخر تحديث: ${timestampText || "—"}`;
     }
 
     async function saveReadingToCloud(data) {
@@ -870,7 +832,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            source: lastProcessedPipeline ? "firebase-30-iqr-ema" : "ble-stick",
+            source: lastProcessedPipeline ? "cloud-30-iqr-ema" : "ble-stick",
             reading: data,
           }),
         });
@@ -972,7 +934,7 @@
       return latestEma;
     }
 
-    function runBackgroundIQRAndEMA(records, sourceLabel = "Firebase 30-Batch") {
+    function runBackgroundIQRAndEMA(records, sourceLabel = "NASGH-30") {
       const iqrResult = filterIQRBackground(records);
       const emaLatest = computeEMABackground(iqrResult.cleanRecords, EMA_SPAN_BG);
       const lastClean = iqrResult.cleanRecords[iqrResult.cleanRecords.length - 1];
@@ -1019,8 +981,8 @@
       saveReadingToCloud(smoothedReading);
     }
 
-    async function fetchFirebaseStatus() {
-      const res = await fetch(`${FIREBASE_BASE_URL}/nasgh/status.json`, { cache: "no-store" });
+    async function fetchTelemetryStatus() {
+      const res = await fetch(`${TELEMETRY_BASE_URL}/nasgh/status.json`, { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       return data && typeof data === "object" ? data : {};
@@ -1046,9 +1008,9 @@
       return normalized.slice(-BATCH_TARGET_COUNT);
     }
 
-    async function syncFirebaseTelemetry(forceBatch = false) {
+    async function syncTelemetry(forceBatch = false) {
       try {
-        const status = await fetchFirebaseStatus();
+        const status = await fetchTelemetryStatus();
         const scanning = Boolean(status.scanning);
         const total = Number(status.total) || BATCH_TARGET_COUNT;
         const ts = status.timestamp || formatTime(new Date());
@@ -1057,7 +1019,7 @@
         let batchRecords = [];
 
         if (forceBatch || (!scanning && progress >= BATCH_TARGET_COUNT)) {
-          const res = await fetch(`${FIREBASE_BASE_URL}/sensor_batch.json`, { cache: "no-store" });
+          const res = await fetch(`${TELEMETRY_BASE_URL}/sensor_batch.json`, { cache: "no-store" });
           if (res.ok) {
             const payload = await res.json();
             batchRecords = extractRecordsFromBatchPayload(payload);
@@ -1075,24 +1037,24 @@
           );
           if (forceBatch || (progress >= BATCH_TARGET_COUNT && signature !== lastBatchSignature)) {
             lastBatchSignature = signature;
-            runBackgroundIQRAndEMA(batchRecords, "Firebase 30-Batch");
+            runBackgroundIQRAndEMA(batchRecords, "NASGH-30");
             setStatus(`اكتملت ${batchRecords.length} قراءة وتمت المعالجة بنجاح`);
           }
         } else if (scanning) {
-          setStatus(`جاري استقبال القراءات من Firebase (${progress}/${total})...`);
+          setStatus(`جاري استقبال القراءات (${progress}/${total})...`);
         }
       } catch (err) {
-        console.warn("Firebase telemetry sync warning:", err);
+        console.warn("Telemetry sync warning:", err);
         if (forceBatch) {
-          setStatus("تعذر جلب دفعة Firebase: " + err.message, true);
+          setStatus("تعذر جلب الدفعة: " + err.message, true);
         }
       }
     }
 
-    function startFirebasePolling() {
+    function startTelemetryPolling() {
       if (pollTimerId) clearInterval(pollTimerId);
-      syncFirebaseTelemetry(true);
-      pollTimerId = setInterval(() => syncFirebaseTelemetry(false), 2500);
+      syncTelemetry(true);
+      pollTimerId = setInterval(() => syncTelemetry(false), 2500);
     }
 
     function generateSimulatedSoilData(rawSensorData) {
@@ -1214,7 +1176,7 @@
 
     connectBtn.addEventListener("click", connect);
     disconnectBtn.addEventListener("click", disconnect);
-    fetchBatchBtn.addEventListener("click", () => syncFirebaseTelemetry(true));
+    fetchBatchBtn.addEventListener("click", () => syncTelemetry(true));
 
     async function callAI() {
       if (!lastData) {
@@ -1438,7 +1400,7 @@
       }
 
       saveSessionBtn.disabled = true;
-      saveStatusEl.textContent = "جاري حفظ البيانات في الفايربيس...";
+      saveStatusEl.textContent = "جاري حفظ البيانات...";
 
       const payload = {
         soil: {
@@ -1468,7 +1430,7 @@
 
         if (!res.ok) throw new Error("HTTP Error " + res.status);
 
-        saveStatusEl.textContent = "تم حفظ الجلسة في الفايربيس والداشبورد بنجاح";
+        saveStatusEl.textContent = "تم حفظ الجلسة في الداشبورد بنجاح";
       } catch (err) {
         console.error("Save session error:", err);
         saveStatusEl.textContent = "صار خطأ أثناء الحفظ: " + err.message;
@@ -1478,46 +1440,6 @@
     }
 
     saveSessionBtn.addEventListener("click", saveSession);
-
-    async function sendReportToWhatsapp() {
-      if (!lastData) {
-        whatsappStatusEl.textContent = "لا توجد قراءة لإرسالها.";
-        return;
-      }
-      const to = whatsappPhoneInput.value.trim();
-      if (!to) {
-        whatsappStatusEl.textContent = "اكتب رقم الواتساب بصيغة دولية مثل +9689xxxxxxx.";
-        return;
-      }
-
-      sendWhatsappBtn.disabled = true;
-      whatsappStatusEl.textContent = "جاري إرسال التقرير عبر واتساب...";
-
-      try {
-        const res = await fetch(WHATSAPP_API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            to,
-            soil: lastData,
-            plantName: plantNameInput.value.trim() || null,
-            stage: plantStageSelect.value || null,
-            statusSummary: lastStatusSummary || null,
-            advice: lastAdviceText || "",
-            pipelineMeta: lastProcessedPipeline || null,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        whatsappStatusEl.textContent = `تم إرسال التقرير بنجاح (${data.status || "queued"})`;
-      } catch (err) {
-        whatsappStatusEl.textContent = `تعذر الإرسال: ${err.message}`;
-      } finally {
-        sendWhatsappBtn.disabled = false;
-      }
-    }
-
-    sendWhatsappBtn.addEventListener("click", sendReportToWhatsapp);
 
     const chatToggle = document.getElementById("chatToggle");
     const chatPanel = document.getElementById("chatPanel");
@@ -1654,7 +1576,7 @@
         "assistant",
         "حياك أخوي، أنا مساعد نَسغ الزراعي. اسألني عن التربة أو الري أو التسميد، أو ارفق صورة للنبات 📷"
       );
-      startFirebasePolling();
+      startTelemetryPolling();
     });
   </script>
 </body>
