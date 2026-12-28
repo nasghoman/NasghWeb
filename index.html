@@ -1151,35 +1151,6 @@
 
       if (!items.length) return "";
 
-      const plant = plantNameInput.value.trim();
-      const stage = plantStageSelect.options[plantStageSelect.selectedIndex]?.text || "";
-      const header = plant || stage
-        ? `هلا أخوي، شفت قراءات ${plant || "النبات"}${stage ? ` (${stage})` : ""} وهذي الزبدة:`
-        : "هلا أخوي، شفت قراءات التربة وهذي الزبدة:";
-
-      const lines = items.map((item, i) => `${i + 1}) ${item.problem}: ${item.solution} (${item.amount}).`);
-
-      return [
-        header,
-        "",
-        ...lines,
-        "",
-        "ابدأ باللي يضبط التوازن أولاً، وإذا احتجت تعديل أنا موجود.",
-      ].join("\n");
-    }
-
-  function buildFriendWhatsappMessage() {
-      const rows = Array.from(adviceTableBody.querySelectorAll("tr"));
-      const items = rows
-        .map((tr) => {
-          const cells = Array.from(tr.querySelectorAll("td")).map((td) => td.textContent.trim());
-          if (cells.length < 3) return null;
-          return { problem: cells[0], solution: cells[1], amount: cells[2] };
-        })
-        .filter(Boolean);
-
-      if (!items.length) return "";
-
       const lines = items.map(
         (item) => `• ${item.problem}: ${item.solution} (${item.amount}).`
       );
@@ -1190,6 +1161,30 @@
         "ابدأ باللي يضبط التوازن أولاً، وإذا احتجت تعديل أنا موجود.",
       ].join("\n");
     }
+
+    function renderFriendSummary() {
+      const msg = buildFriendWhatsappMessage();
+      if (!msg) {
+        friendSummaryBox.style.display = "none";
+        return;
+      }
+      friendSummaryText.textContent = msg;
+      friendSummaryBox.style.display = "block";
+    }
+
+    copyFriendMsgBtn.addEventListener("click", async () => {
+      const text = friendSummaryText.textContent || "";
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        copyFriendMsgBtn.textContent = "تم النسخ";
+        setTimeout(() => {
+          copyFriendMsgBtn.textContent = "نسخ الرسالة";
+        }, 1500);
+      } catch {
+        copyFriendMsgBtn.textContent = "تعذر النسخ";
+      }
+    });
 
     async function callAI() {
       if (!lastData) {
