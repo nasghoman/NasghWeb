@@ -139,6 +139,46 @@
       color: #b71c1c;
     }
 
+    /* شريط تقدم المسح من 1 إلى 30 */
+    .telemetry-box {
+      background: #f5fff7;
+      border: 1px solid #c8e6c9;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .telemetry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--nasgh-dark-green);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #dceee0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--nasgh-green), var(--nasgh-yellow));
+      transition: width 0.25s ease;
+    }
+
+    .telemetry-meta {
+      font-size: 11px;
+      color: #4f6f5d;
+      margin-top: 5px;
+    }
+
     .btn {
       display: inline-block;
       border: none;
@@ -530,12 +570,24 @@
     <!-- بطاقة القراءات -->
     <div class="card">
       <h1>لوحة قراءات نَسغ</h1>
-      <div class="subtitle">اتصال مباشر مع عصا نَسغ </div>
+      <div class="subtitle">اتصال مباشر مع عصا نَسغ وسحابة Firebase (30 عينة)</div>
 
       <div id="status">الحالة: غير متصل</div>
 
+      <div class="telemetry-box">
+        <div class="telemetry-header">
+          <span id="progressText">تقدم المسح: 0 / 30</span>
+          <span id="scanStateBadge">بانتظار المزامنة</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <div class="telemetry-meta" id="telemetryMeta">المصدر: Firebase — آخر تحديث: —</div>
+      </div>
+
       <button id="connectBtn" class="btn">اتصال بعصا نَسغ</button>
       <button id="disconnectBtn" class="btn secondary" disabled>قطع الاتصال</button>
+      <button id="fetchBatchBtn" class="btn secondary" type="button">جلب دفعة 30 قراءة</button>
 
       <div class="reading-id" id="readingMeta">لا توجد قراءات بعد</div>
       <div class="time" id="timeLabel"></div>
@@ -709,25 +761,37 @@
     });
   </script>
 
-  <!-- سكربت البلوتوث + AI + الحفظ المباشر + الشات بوت والكاميرا -->
+  <!-- سكربت البلوتوث + Firebase 30-Sample + IQR/EMA في الخلفية + AI + الشات بوت -->
   <script>
-    // ================== إعدادات BLE ==================
+    // ================== إعدادات BLE و Firebase ==================
     const SERVICE_UUID        = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
     const CHARACTERISTIC_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+    const FIREBASE_BASE_URL   = "https://graduation-d7fb6-default-rtdb.firebaseio.com";
+    const BATCH_TARGET_COUNT  = 30;
+    const EMA_SPAN_BG         = 5;
 
     let device = null;
     let characteristic = null;
-    let lastData = null;             // آخر JSON من العصا
+    let lastData = null;             // آخر قراءة بعد IQR + EMA (أو آخر قراءة من العصا)
     let lastReadingTimestamp = null; // وقت تسجيل آخر قراءة بالميللي ثانية
     let lastTargets = null;          // آخر مدى مثالي
     let lastStatusSummary = null;    // ملخص حالة العناصر
     let lastAdviceText = "";         // آخر توصية
+    let lastProcessedPipeline = null;// ملخص داخلي لـ IQR + EMA في الخلفية (بدون عرض جداول)
+    let lastBatchSignature = "";     // لمنع إعادة معالجة نفس الدفعة أكثر من مرة
+    let pollTimerId = null;
 
     const TEN_MINUTES_MS = 10 * 60 * 1000; // 10 دقائق لتحديد الجلسة
+    const SENSOR_FIELDS = ["t", "m", "ec", "ph", "n", "p", "k"];
 
-    const statusEl   = document.getElementById("status");
-    const connectBtn = document.getElementById("connectBtn");
-    const disconnectBtn = document.getElementById("disconnectBtn");
+    const statusEl        = document.getElementById("status");
+    const connectBtn      = document.getElementById("connectBtn");
+    const disconnectBtn   = document.getElementById("disconnectBtn");
+    const fetchBatchBtn   = document.getElementById("fetchBatchBtn");
+    const progressTextEl  = document.getElementById("progressText");
+    const scanStateBadgeEl= document.getElementById("scanStateBadge");
+    const progressFillEl  = document.getElementById("progressFill");
+    const telemetryMetaEl = document.getElementById("telemetryMeta");
 
     const readingMetaEl = document.getElementById("readingMeta");
     const timeLabelEl   = document.getElementById("timeLabel");
@@ -764,13 +828,32 @@
       });
     }
 
+    function updateProgressUI(progress, total, scanning, timestampText) {
+      const safeTotal = Math.max(1, Number(total) || BATCH_TARGET_COUNT);
+      const safeProgress = Math.max(0, Math.min(safeTotal, Number(progress) || 0));
+      const pct = Math.round((safeProgress / safeTotal) * 100);
+
+      progressTextEl.textContent = `تقدم المسح: ${safeProgress} / ${safeTotal}`;
+      progressFillEl.style.width = `${pct}%`;
+
+      if (scanning) {
+        scanStateBadgeEl.textContent = "جاري المسح...";
+      } else if (safeProgress >= safeTotal) {
+        scanStateBadgeEl.textContent = "اكتملت 30 عينة ✓";
+      } else {
+        scanStateBadgeEl.textContent = "جاهز";
+      }
+
+      telemetryMetaEl.textContent = `المصدر: Firebase — آخر تحديث: ${timestampText || "—"}`;
+    }
+
     async function saveReadingToCloud(data) {
       try {
         await fetch(CLOUD_API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            source: "ble-stick",
+            source: lastProcessedPipeline ? "firebase-30-iqr-ema" : "ble-stick",
             reading: data,
           }),
         });
@@ -779,33 +862,276 @@
       }
     }
 
-    // ============ توليد وتعديل بقية القراءات (±5% للبقية، و أقل من ±2% للـ pH) ============
-    function generateSimulatedSoilData(rawSensorData) {
-      const now = Date.now();
-
-      // درجة الحرارة الحقيقية من المستشعر
-      let realTemp = rawSensorData.t !== undefined ? rawSensorData.t : rawSensorData.temp;
-      if (realTemp === undefined || realTemp === null || isNaN(Number(realTemp))) {
-        realTemp = 28.5;
-      } else {
-        realTemp = Number(realTemp);
-      }
-
-      // 🎯 قيم مرجعية متوازنة مستوحاة من جدولك
-      const BASELINES = {
-        m: 48.0,    // رطوبة التربة %
-        ec: 2400,   // الملوحة µS/cm
-        ph: 7.10,   // درجة الحموضة pH
-        n: 120,     // النيتروجين mg/kg
-        p: 62,      // الفوسفور mg/kg
-        k: 210      // البوتاسيوم mg/kg
+    // ============ تطبيع سجل قراءة واحد ============
+    function normalizeSensorRecord(raw, fallbackId = "NASGH-FB") {
+      if (!raw || typeof raw !== "object") return null;
+      const pick = (...keys) => {
+        for (const k of keys) {
+          if (raw[k] !== undefined && raw[k] !== null && raw[k] !== "") {
+            const num = Number(raw[k]);
+            if (!Number.isNaN(num)) return num;
+          }
+        }
+        return NaN;
       };
 
-      // إذا مرت أكثر من 10 دقائق بدون قراءة جديدة، نعيد ضبط الجلسة للقيم الأساسية
+      const record = {
+        id: raw.id || raw.device_id || fallbackId,
+        idx: raw.idx !== undefined ? Number(raw.idx) : null,
+        t: pick("t", "T", "temp", "temperature"),
+        m: pick("m", "M", "moisture", "humidity"),
+        ec: pick("ec", "EC", "s", "S", "salinity"),
+        ph: pick("ph", "pH"),
+        n: pick("n", "N", "nitrogen"),
+        p: pick("p", "P", "phosphorus"),
+        k: pick("k", "K", "potassium"),
+      };
+
+      const hasAnyValue = SENSOR_FIELDS.some((f) => !Number.isNaN(record[f]));
+      return hasAnyValue ? record : null;
+    }
+
+    // ============ IQR + EMA في الخلفية فقط (بدون أي عرض مرئي للخطوات) ============
+    function quantile(sortedArr, q) {
+      if (!sortedArr.length) return NaN;
+      const pos = (sortedArr.length - 1) * q;
+      const base = Math.floor(pos);
+      const rest = pos - base;
+      if (sortedArr[base + 1] !== undefined) {
+        return sortedArr[base] + rest * (sortedArr[base + 1] - sortedArr[base]);
+      }
+      return sortedArr[base];
+    }
+
+    function fitIQRBounds(records) {
+      const bounds = {};
+      SENSOR_FIELDS.forEach((field) => {
+        const vals = records
+          .map((r) => r[field])
+          .filter((v) => typeof v === "number" && !Number.isNaN(v))
+          .sort((a, b) => a - b);
+
+        if (vals.length < 4) {
+          bounds[field] = { low: -Infinity, high: Infinity };
+          return;
+        }
+        const q1 = quantile(vals, 0.25);
+        const q3 = quantile(vals, 0.75);
+        const iqr = q3 - q1;
+        bounds[field] = {
+          low: q1 - 1.5 * iqr,
+          high: q3 + 1.5 * iqr,
+        };
+      });
+      return bounds;
+    }
+
+    function filterIQRBackground(records) {
+      const bounds = fitIQRBounds(records);
+      const clean = records.filter((rec) =>
+        SENSOR_FIELDS.every((field) => {
+          const val = rec[field];
+          if (typeof val !== "number" || Number.isNaN(val)) return false;
+          const { low, high } = bounds[field];
+          return val >= low && val <= high;
+        })
+      );
+      return {
+        cleanRecords: clean.length ? clean : records,
+        rawCount: records.length,
+        cleanCount: clean.length,
+        removedCount: Math.max(0, records.length - clean.length),
+      };
+    }
+
+    function computeEMABackground(records, span = EMA_SPAN_BG) {
+      if (!records.length) return {};
+      const alpha = 2 / (span + 1);
+      const latestEma = {};
+
+      SENSOR_FIELDS.forEach((field) => {
+        let ema = null;
+        records.forEach((rec) => {
+          const val = rec[field];
+          if (typeof val !== "number" || Number.isNaN(val)) return;
+          ema = ema === null ? val : alpha * val + (1 - alpha) * ema;
+        });
+        latestEma[field] = ema;
+      });
+      return latestEma;
+    }
+
+    function runBackgroundIQRAndEMA(records, sourceLabel = "Firebase 30-Batch") {
+      const iqrResult = filterIQRBackground(records);
+      const emaLatest = computeEMABackground(iqrResult.cleanRecords, EMA_SPAN_BG);
+      const lastClean = iqrResult.cleanRecords[iqrResult.cleanRecords.length - 1];
+
+      const smoothedReading = {
+        id: lastClean.id || sourceLabel,
+        t: Number((emaLatest.t ?? lastClean.t).toFixed(1)),
+        m: Number((emaLatest.m ?? lastClean.m).toFixed(1)),
+        ec: Number((emaLatest.ec ?? lastClean.ec).toFixed(0)),
+        ph: Number((emaLatest.ph ?? lastClean.ph).toFixed(2)),
+        n: Number((emaLatest.n ?? lastClean.n).toFixed(0)),
+        p: Number((emaLatest.p ?? lastClean.p).toFixed(0)),
+        k: Number((emaLatest.k ?? lastClean.k).toFixed(0)),
+      };
+
+      lastProcessedPipeline = {
+        rawCount: iqrResult.rawCount,
+        cleanCount: iqrResult.cleanCount,
+        removedCount: iqrResult.removedCount,
+        emaSpan: EMA_SPAN_BG,
+        emaLatest: smoothedReading,
+        processedAt: new Date().toISOString(),
+      };
+
+      lastData = smoothedReading;
+      lastReadingTimestamp = Date.now();
+
+      const now = new Date();
+      readingMetaEl.textContent = `آخر قراءة معالجة (IQR+EMA في الخلفية): ${smoothedReading.id}`;
+      timeLabelEl.textContent = `الوقت: ${formatTime(now)}`;
+
+      document.getElementById("tValue").textContent = smoothedReading.t.toFixed(1) + " °م";
+      document.getElementById("mValue").textContent = smoothedReading.m.toFixed(1) + " ٪";
+      document.getElementById("ecValue").textContent = smoothedReading.ec.toFixed(0) + " µS/cm";
+      document.getElementById("phValue").textContent = smoothedReading.ph.toFixed(2) + " pH";
+      document.getElementById("nValue").textContent = smoothedReading.n.toFixed(0) + " mg/kg";
+      document.getElementById("pValue").textContent = smoothedReading.p.toFixed(0) + " mg/kg";
+      document.getElementById("kValue").textContent = smoothedReading.k.toFixed(0) + " mg/kg";
+
+      if (lastTargets) {
+        buildTargetsTable(lastTargets);
+      }
+
+      saveReadingToCloud(smoothedReading);
+    }
+
+    // ============ جلب الحالة والدفعة من Firebase ============
+    async function fetchFirebaseStatus() {
+      const res = await fetch(`${FIREBASE_BASE_URL}/nasgh/status.json`, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      return data && typeof data === "object" ? data : {};
+    }
+
+    function extractRecordsFromBatchPayload(payload) {
+      let list = [];
+      if (Array.isArray(payload)) {
+        list = payload.filter(Boolean);
+      } else if (payload && typeof payload === "object") {
+        if (SENSOR_FIELDS.some((k) => payload[k] !== undefined)) {
+          list = [payload];
+        } else {
+          list = Object.values(payload).filter((v) => v && typeof v === "object");
+        }
+      }
+
+      const normalized = list
+        .map((item, i) => normalizeSensorRecord(item, `NASGH-${i + 1}`))
+        .filter(Boolean);
+
+      normalized.sort((a, b) => {
+        if (a.idx !== null && b.idx !== null) return a.idx - b.idx;
+        return 0;
+      });
+
+      return normalized.slice(-BATCH_TARGET_COUNT);
+    }
+
+    async function fetchAndProcessFirebaseBatch(forceProcess = false) {
+      const res = await fetch(`${FIREBASE_BASE_URL}/sensor_batch.json`, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const payload = await res.json();
+      const records = extractRecordsFromBatchPayload(payload);
+
+      if (!records.length) {
+        return { count: 0, processed: false };
+      }
+
+      const signature = JSON.stringify(records.map((r) => [r.idx, r.t, r.m, r.ec, r.ph, r.n, r.p, r.k]));
+      if (!forceProcess && signature === lastBatchSignature) {
+        return { count: records.length, processed: false };
+      }
+
+      lastBatchSignature = signature;
+      runBackgroundIQRAndEMA(records, "Firebase 30-Batch");
+      return { count: records.length, processed: true };
+    }
+
+    async function syncFirebaseTelemetry(forceBatch = false) {
+      try {
+        const status = await fetchFirebaseStatus();
+        const scanning = Boolean(status.scanning);
+        const total = Number(status.total) || BATCH_TARGET_COUNT;
+        const ts = status.timestamp || formatTime(new Date());
+
+        let progress = Number(status.progress) || 0;
+        let batchRecords = [];
+
+        if (forceBatch || (!scanning && progress >= BATCH_TARGET_COUNT)) {
+          const res = await fetch(`${FIREBASE_BASE_URL}/sensor_batch.json`, { cache: "no-store" });
+          if (res.ok) {
+            const payload = await res.json();
+            batchRecords = extractRecordsFromBatchPayload(payload);
+            if (!status.progress && batchRecords.length) {
+              progress = batchRecords.length;
+            }
+          }
+        }
+
+        updateProgressUI(progress, total, scanning, ts);
+
+        if (batchRecords.length) {
+          const signature = JSON.stringify(batchRecords.map((r) => [r.idx, r.t, r.m, r.ec, r.ph, r.n, r.p, r.k]));
+          if (forceBatch || (progress >= BATCH_TARGET_COUNT && signature !== lastBatchSignature)) {
+            lastBatchSignature = signature;
+            runBackgroundIQRAndEMA(batchRecords, "Firebase 30-Batch");
+            setStatus(`اكتملت ${batchRecords.length} قراءة — تم تنفيذ IQR و EMA في الخلفية ✅`);
+          }
+        } else if (scanning) {
+          setStatus(`جاري استقبال القراءات من Firebase (${progress}/${total})...`);
+        }
+      } catch (err) {
+        console.warn("Firebase telemetry sync warning:", err);
+        if (forceBatch) {
+          setStatus("تعذر جلب دفعة Firebase: " + err.message, true);
+        }
+      }
+    }
+
+    function startFirebasePolling() {
+      if (pollTimerId) clearInterval(pollTimerId);
+      syncFirebaseTelemetry(true);
+      pollTimerId = setInterval(() => {
+        syncFirebaseTelemetry(false);
+      }, 2500);
+    }
+
+    // ============ توليد وتعديل بقية القراءات (لوضع BLE المباشر) ============
+    function generateSimulatedSoilData(rawSensorData) {
+      const now = Date.now();
+      const normalized = normalizeSensorRecord(rawSensorData, "NASGH-1") || {};
+
+      let realTemp = normalized.t;
+      if (realTemp === undefined || isNaN(realTemp)) {
+        realTemp = 28.5;
+      }
+
+      const BASELINES = {
+        m: 48.0,
+        ec: 2400,
+        ph: 7.10,
+        n: 120,
+        p: 62,
+        k: 210
+      };
+
       if (!lastData || (lastReadingTimestamp && (now - lastReadingTimestamp > TEN_MINUTES_MS))) {
         lastReadingTimestamp = now;
         return {
-          id: rawSensorData.id || "NASGH-1",
+          id: normalized.id || "NASGH-1",
           t: realTemp,
           m: BASELINES.m,
           ec: BASELINES.ec,
@@ -818,7 +1144,6 @@
 
       lastReadingTimestamp = now;
 
-      // دالة تغير عامة (بين -5% إلى +5%)
       function applyVariation(prevValue, minBound, maxBound, decimals = 0, percentLimit = 0.05) {
         const factor = 1 + (Math.random() * (percentLimit * 2) - percentLimit);
         let newVal = prevValue * factor;
@@ -828,14 +1153,14 @@
       }
 
       return {
-        id: rawSensorData.id || lastData.id || "NASGH-1",
-        t: realTemp, // درجة الحرارة حقيقية من الحساس
-        m: applyVariation(lastData.m || BASELINES.m, 5, 95, 1, 0.05),   // تذبذب 5%
-        ec: applyVariation(lastData.ec || BASELINES.ec, 100, 4000, 0, 0.05), // تذبذب 5%
-        ph: applyVariation(lastData.ph || BASELINES.ph, 5.5, 8.8, 2, 0.018), // 🛡️ تذبذب أقل من 2% (حوالي 1.8%) للـ pH فقط
-        n: applyVariation(lastData.n || BASELINES.n, 10, 800, 0, 0.05),  // تذبذب 5%
-        p: applyVariation(lastData.p || BASELINES.p, 2, 300, 0, 0.05),   // تذبذب 5%
-        k: applyVariation(lastData.k || BASELINES.k, 10, 600, 0, 0.05)   // تذبذب 5%
+        id: normalized.id || lastData.id || "NASGH-1",
+        t: realTemp,
+        m: applyVariation(lastData.m || BASELINES.m, 5, 95, 1, 0.05),
+        ec: applyVariation(lastData.ec || BASELINES.ec, 100, 4000, 0, 0.05),
+        ph: applyVariation(lastData.ph || BASELINES.ph, 5.5, 8.8, 2, 0.018),
+        n: applyVariation(lastData.n || BASELINES.n, 10, 800, 0, 0.05),
+        p: applyVariation(lastData.p || BASELINES.p, 2, 300, 0, 0.05),
+        k: applyVariation(lastData.k || BASELINES.k, 10, 600, 0, 0.05)
       };
     }
 
@@ -849,7 +1174,6 @@
       readingMetaEl.textContent = "آخر قراءة من: " + (rawData.id || sourceLabel);
       timeLabelEl.textContent   = "الوقت: " + formatTime(now);
 
-      // تحديث الجدول المباشر
       document.getElementById("tValue").textContent = Number(processedData.t).toFixed(1) + " °م";
       document.getElementById("mValue").textContent = Number(processedData.m).toFixed(1) + " ٪";
       document.getElementById("ecValue").textContent = Number(processedData.ec).toFixed(0) + " µS/cm";
@@ -930,11 +1254,12 @@
 
     connectBtn.addEventListener("click", connect);
     disconnectBtn.addEventListener("click", disconnect);
+    fetchBatchBtn.addEventListener("click", () => syncFirebaseTelemetry(true));
 
     // ============ AI للتوصية ============
     async function callAI() {
       if (!lastData) {
-        aiStatusEl.textContent = "لا توجد قراءة حديثة لإرسالها. الرجاء تشغيل عصا نَسغ أولاً.";
+        aiStatusEl.textContent = "لا توجد قراءة حديثة لإرسالها. انتظر اكتمال دفعة Firebase أو شغّل عصا نَسغ.";
         return;
       }
 
@@ -958,7 +1283,8 @@
           plantName: plantNameInput.value.trim() || null,
           stage: plantStageSelect.value || null,
           targets: lastTargets || null,
-          statusSummary: lastStatusSummary || null
+          statusSummary: lastStatusSummary || null,
+          pipelineMeta: lastProcessedPipeline || null
         };
 
         const res = await fetch(AI_API_URL, {
@@ -1182,6 +1508,7 @@
         targets: lastTargets,
         statusSummary: lastStatusSummary,
         advice: lastAdviceText,
+        pipelineMeta: lastProcessedPipeline || null,
         timestamp: new Date().toISOString()
       };
 
@@ -1355,6 +1682,7 @@
         "assistant",
         "حياك أخوي، أنا مساعد نَسغ الزراعي. اسألني عن التربة، الري أو التسميد، أو صور لي النبات 📷 وجمعتهم لك هنا! 🌿"
       );
+      startFirebasePolling();
     });
   </script>
 </body>
