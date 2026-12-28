@@ -5,7 +5,6 @@
   <title>لوحة قراءات نَسغ</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <!-- لو فتحته محليًا من ملف، حوّله إجباريًا إلى موقع Vercel -->
   <script>
     if (location.protocol === "file:") {
       window.location.href = "https://nasgh.vercel.app";
@@ -30,7 +29,6 @@
     body {
       min-height: 100vh;
       background: radial-gradient(circle at top left, #eafff3, #f4fff9 40%, #ffffff 100%);
-      margin: 0;
       padding: 12px;
       color: #123322;
     }
@@ -40,7 +38,6 @@
       margin: 0 auto 80px auto;
     }
 
-    /* الشريط العلوي مع اللوجو */
     .topbar {
       background: #ffffff;
       border-radius: 18px;
@@ -103,7 +100,7 @@
     .card {
       background: #ffffff;
       border-radius: 18px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.06);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.06);
       padding: 14px 16px 18px;
       margin-bottom: 14px;
       border: 1px solid #e0f2e9;
@@ -111,7 +108,6 @@
 
     h1 {
       font-size: 20px;
-      margin-top: 0;
       margin-bottom: 6px;
       text-align: center;
       color: var(--nasgh-dark-green);
@@ -139,7 +135,6 @@
       color: #b71c1c;
     }
 
-    /* شريط تقدم المسح من 1 إلى 30 */
     .telemetry-box {
       background: #f5fff7;
       border: 1px solid #c8e6c9;
@@ -264,7 +259,6 @@
       color: #455a64;
     }
 
-    /* ===== جدول التوصية الذكية ===== */
     .advice-table {
       width: 100%;
       border-collapse: collapse;
@@ -288,7 +282,30 @@
       background: #ffffff;
     }
 
-    /* ===== نموذج النبات + جدول البارات ===== */
+    .actions-row {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .phone-input {
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid #cfd8dc;
+      font-size: 13px;
+      min-width: 190px;
+      outline: none;
+      background: #f9fffb;
+    }
+
+    .phone-input:focus {
+      border-color: var(--nasgh-green);
+      box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.18);
+      background: #ffffff;
+    }
+
     .plant-form {
       display: grid;
       grid-template-columns: 1fr;
@@ -338,8 +355,8 @@
     }
 
     .bar-low { background: #e53935; }
-    .bar-ok  { background: #43a047; }
-    .bar-high{ background: #8e24aa; }
+    .bar-ok { background: #43a047; }
+    .bar-high { background: #8e24aa; }
 
     .legend {
       margin-top: 6px;
@@ -360,10 +377,9 @@
     }
 
     .legend-box.low { background: #e53935; }
-    .legend-box.ok  { background: #43a047; }
-    .legend-box.high{ background: #8e24aa; }
+    .legend-box.ok { background: #43a047; }
+    .legend-box.high { background: #8e24aa; }
 
-    /* ====== CHAT BOT ====== */
     .chat-toggle {
       position: fixed;
       bottom: 14px;
@@ -552,7 +568,6 @@
 
 <body>
   <div class="page">
-    <!-- الشريط العلوي مع اللوجو -->
     <header class="topbar">
       <div class="topbar-left">
         <img src="images/nasgh-logo.png" alt="NASGH logo" class="logo-img" />
@@ -563,14 +578,13 @@
       </div>
       <div class="topbar-right">
         <a href="dashboard.html">لوحة القراءات المحفوظة</a>
-        <a href="login.html"> تبديل الحساب</a>
+        <a href="login.html">تبديل الحساب</a>
       </div>
     </header>
 
-    <!-- بطاقة القراءات -->
     <div class="card">
       <h1>لوحة قراءات نَسغ</h1>
-      <div class="subtitle">اتصال مباشر مع عصا نَسغ وسحابة Firebase (30 عينة)</div>
+      <div class="subtitle">اتصال مباشر مع عصا نَسغ وسحابة Firebase</div>
 
       <div id="status">الحالة: غير متصل</div>
 
@@ -632,11 +646,10 @@
       </table>
     </div>
 
-    <!-- بطاقة إعداد النبات وأفضل القراءات -->
     <div class="card">
       <div class="ai-title">إعداد النبات وأفضل القراءات</div>
       <div class="ai-status">
-        اكتب نوع النبات واختر مرحلة النمو الحالية، ونسغ AI بيحسب لك المدى المثالي لكل عنصر ويقارنه بآخر قراءة من عصا نَسغ.
+        اكتب نوع النبات واختر مرحلة النمو الحالية لمقارنة القراءة الحالية بالمدى المثالي.
       </div>
 
       <div class="plant-form">
@@ -666,9 +679,7 @@
             <th>الحالة</th>
           </tr>
         </thead>
-        <tbody id="targetsTableBody">
-          <!-- يمتلئ ديناميكياً -->
-        </tbody>
+        <tbody id="targetsTableBody"></tbody>
       </table>
 
       <div class="legend">
@@ -678,12 +689,11 @@
       </div>
     </div>
 
-    <!-- بطاقة توصية الذكاء الاصطناعي -->
     <div class="card">
       <div class="ai-title">توصية نَسغ بالذكاء الاصطناعي</div>
       <div class="ai-status" id="aiStatus">لم يتم طلب التوصية بعد.</div>
       <button id="aiBtn" class="btn ai">تحليل القراءات وإعطاء توصية</button>
-      
+
       <table class="advice-table">
         <thead>
           <tr>
@@ -694,20 +704,31 @@
         </thead>
         <tbody id="adviceTableBody">
           <tr>
-            <td colspan="3" style="text-align: center; color: #607d8b;">عند الضغط على الزر سيتم إرسال وتحليل البيانات وعرضها في هذا الجدول.</td>
+            <td colspan="3" style="text-align: center; color: #607d8b;">
+              عند الضغط على الزر سيتم إرسال وتحليل البيانات وعرضها في هذا الجدول.
+            </td>
           </tr>
         </tbody>
       </table>
 
-      <button id="saveSessionBtn" class="btn" style="margin-top: 12px;">
-        حفظ هذه البيانات في الداشبورد
-      </button>
+      <div class="actions-row">
+        <button id="saveSessionBtn" class="btn" type="button">حفظ هذه البيانات في الداشبورد</button>
+        <input
+          id="whatsappPhoneInput"
+          class="phone-input"
+          type="tel"
+          placeholder="+9689xxxxxxx"
+        />
+        <button id="sendWhatsappBtn" class="btn secondary" type="button">
+          إرسال التقرير عبر واتساب
+        </button>
+      </div>
       <div class="ai-status" id="saveStatus"></div>
+      <div class="ai-status" id="whatsappStatus"></div>
     </div>
   </div>
 
-  <!-- CHAT BOT BUTTON + PANEL -->
-  <button id="chatToggle" class="chat-toggle">
+  <button id="chatToggle" class="chat-toggle" type="button">
     <span>💬</span> نسغ AI
   </button>
 
@@ -717,26 +738,24 @@
         <div class="chat-title">مساعد نَسغ</div>
         <div id="chatStatus" class="chat-status">جاهز لأسئلتك الزراعية 🌿</div>
       </div>
-      <button class="chat-close" id="chatCloseBtn">&times;</button>
+      <button class="chat-close" id="chatCloseBtn" type="button">×</button>
     </div>
-    
+
     <div id="chatMessages" class="chat-messages"></div>
 
     <div id="chatImagePreviewArea" class="chat-image-preview">
       <img id="chatImagePreview" src="" alt="المعاينة" />
-      <button id="chatRemoveImageBtn" class="remove-img-btn" type="button">&times;</button>
+      <button id="chatRemoveImageBtn" class="remove-img-btn" type="button">×</button>
     </div>
 
     <div class="chat-input-row">
       <input type="file" id="chatCameraInput" accept="image/*" capture="environment" style="display: none;" />
-      <button id="chatCameraBtn" class="chat-btn-icon" type="button" title="التقاط/ارفاق صورة">📷</button>
-      
+      <button id="chatCameraBtn" class="chat-btn-icon" type="button" title="إرفاق صورة">📷</button>
       <textarea id="chatInput" placeholder="اكتب سؤالك أو ارفق صورة للنبات..."></textarea>
-      <button id="chatSend">إرسال</button>
+      <button id="chatSend" type="button">إرسال</button>
     </div>
   </section>
 
-  <!-- 🔒 حماية الصفحة باستخدام Firebase Auth -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
@@ -761,59 +780,57 @@
     });
   </script>
 
-  <!-- سكربت البلوتوث + Firebase 30-Sample + IQR/EMA في الخلفية + AI + الشات بوت -->
   <script>
-    // ================== إعدادات BLE و Firebase ==================
-    const SERVICE_UUID        = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
     const CHARACTERISTIC_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
-    const FIREBASE_BASE_URL   = "https://graduation-d7fb6-default-rtdb.firebaseio.com";
-    const BATCH_TARGET_COUNT  = 30;
-    const EMA_SPAN_BG         = 5;
+    const FIREBASE_BASE_URL = "https://graduation-d7fb6-default-rtdb.firebaseio.com";
+    const BATCH_TARGET_COUNT = 30;
+    const EMA_SPAN_BG = 5;
+    const TEN_MINUTES_MS = 10 * 60 * 1000;
+    const SENSOR_FIELDS = ["t", "m", "ec", "ph", "n", "p", "k"];
+
+    const CLOUD_API_URL = "/api/soil-data";
+    const AI_API_URL = "/api/nasgh-ai";
+    const TARGETS_API_URL = "/api/nasgh-targets";
+    const CHAT_API_URL = "/api/nasgh-chat";
+    const WHATSAPP_API_URL = "/api/whatsapp-report";
 
     let device = null;
     let characteristic = null;
-    let lastData = null;             // آخر قراءة بعد IQR + EMA (أو آخر قراءة من العصا)
-    let lastReadingTimestamp = null; // وقت تسجيل آخر قراءة بالميللي ثانية
-    let lastTargets = null;          // آخر مدى مثالي
-    let lastStatusSummary = null;    // ملخص حالة العناصر
-    let lastAdviceText = "";         // آخر توصية
-    let lastProcessedPipeline = null;// ملخص داخلي لـ IQR + EMA في الخلفية (بدون عرض جداول)
-    let lastBatchSignature = "";     // لمنع إعادة معالجة نفس الدفعة أكثر من مرة
+    let lastData = null;
+    let lastReadingTimestamp = null;
+    let lastTargets = null;
+    let lastStatusSummary = null;
+    let lastAdviceText = "";
+    let lastProcessedPipeline = null;
+    let lastBatchSignature = "";
     let pollTimerId = null;
 
-    const TEN_MINUTES_MS = 10 * 60 * 1000; // 10 دقائق لتحديد الجلسة
-    const SENSOR_FIELDS = ["t", "m", "ec", "ph", "n", "p", "k"];
-
-    const statusEl        = document.getElementById("status");
-    const connectBtn      = document.getElementById("connectBtn");
-    const disconnectBtn   = document.getElementById("disconnectBtn");
-    const fetchBatchBtn   = document.getElementById("fetchBatchBtn");
-    const progressTextEl  = document.getElementById("progressText");
-    const scanStateBadgeEl= document.getElementById("scanStateBadge");
-    const progressFillEl  = document.getElementById("progressFill");
+    const statusEl = document.getElementById("status");
+    const connectBtn = document.getElementById("connectBtn");
+    const disconnectBtn = document.getElementById("disconnectBtn");
+    const fetchBatchBtn = document.getElementById("fetchBatchBtn");
+    const progressTextEl = document.getElementById("progressText");
+    const scanStateBadgeEl = document.getElementById("scanStateBadge");
+    const progressFillEl = document.getElementById("progressFill");
     const telemetryMetaEl = document.getElementById("telemetryMeta");
-
     const readingMetaEl = document.getElementById("readingMeta");
-    const timeLabelEl   = document.getElementById("timeLabel");
+    const timeLabelEl = document.getElementById("timeLabel");
 
     const aiStatusEl = document.getElementById("aiStatus");
     const adviceTableBody = document.getElementById("adviceTableBody");
-    const aiBtn      = document.getElementById("aiBtn");
+    const aiBtn = document.getElementById("aiBtn");
     const saveSessionBtn = document.getElementById("saveSessionBtn");
-    const saveStatusEl   = document.getElementById("saveStatus");
+    const saveStatusEl = document.getElementById("saveStatus");
+    const whatsappPhoneInput = document.getElementById("whatsappPhoneInput");
+    const sendWhatsappBtn = document.getElementById("sendWhatsappBtn");
+    const whatsappStatusEl = document.getElementById("whatsappStatus");
 
-    // عناصر إعداد النبات والجدول
     const plantNameInput = document.getElementById("plantNameInput");
     const plantStageSelect = document.getElementById("plantStageSelect");
     const targetsBtn = document.getElementById("targetsBtn");
     const targetsStatusEl = document.getElementById("targetsStatus");
     const targetsTableBody = document.getElementById("targetsTableBody");
-
-    // API URLs
-    const CLOUD_API_URL   = "/api/soil-data";
-    const AI_API_URL      = "/api/nasgh-ai";
-    const TARGETS_API_URL = "/api/nasgh-targets";
-    const CHAT_API_URL    = "/api/nasgh-chat";
 
     function setStatus(text, isError = false) {
       statusEl.textContent = "الحالة: " + text;
@@ -824,7 +841,7 @@
       return d.toLocaleTimeString("ar", {
         hour: "2-digit",
         minute: "2-digit",
-        second: "2-digit"
+        second: "2-digit",
       });
     }
 
@@ -839,7 +856,7 @@
       if (scanning) {
         scanStateBadgeEl.textContent = "جاري المسح...";
       } else if (safeProgress >= safeTotal) {
-        scanStateBadgeEl.textContent = "اكتملت 30 عينة ✓";
+        scanStateBadgeEl.textContent = "اكتملت 30 عينة";
       } else {
         scanStateBadgeEl.textContent = "جاهز";
       }
@@ -862,7 +879,6 @@
       }
     }
 
-    // ============ تطبيع سجل قراءة واحد ============
     function normalizeSensorRecord(raw, fallbackId = "NASGH-FB") {
       if (!raw || typeof raw !== "object") return null;
       const pick = (...keys) => {
@@ -887,11 +903,9 @@
         k: pick("k", "K", "potassium"),
       };
 
-      const hasAnyValue = SENSOR_FIELDS.some((f) => !Number.isNaN(record[f]));
-      return hasAnyValue ? record : null;
+      return SENSOR_FIELDS.some((f) => !Number.isNaN(record[f])) ? record : null;
     }
 
-    // ============ IQR + EMA في الخلفية فقط (بدون أي عرض مرئي للخطوات) ============
     function quantile(sortedArr, q) {
       if (!sortedArr.length) return NaN;
       const pos = (sortedArr.length - 1) * q;
@@ -918,10 +932,7 @@
         const q1 = quantile(vals, 0.25);
         const q3 = quantile(vals, 0.75);
         const iqr = q3 - q1;
-        bounds[field] = {
-          low: q1 - 1.5 * iqr,
-          high: q3 + 1.5 * iqr,
-        };
+        bounds[field] = { low: q1 - 1.5 * iqr, high: q3 + 1.5 * iqr };
       });
       return bounds;
     }
@@ -990,7 +1001,7 @@
       lastReadingTimestamp = Date.now();
 
       const now = new Date();
-      readingMetaEl.textContent = `آخر قراءة معالجة (IQR+EMA في الخلفية): ${smoothedReading.id}`;
+      readingMetaEl.textContent = `آخر قراءة معالجة: ${smoothedReading.id}`;
       timeLabelEl.textContent = `الوقت: ${formatTime(now)}`;
 
       document.getElementById("tValue").textContent = smoothedReading.t.toFixed(1) + " °م";
@@ -1008,7 +1019,6 @@
       saveReadingToCloud(smoothedReading);
     }
 
-    // ============ جلب الحالة والدفعة من Firebase ============
     async function fetchFirebaseStatus() {
       const res = await fetch(`${FIREBASE_BASE_URL}/nasgh/status.json`, { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -1032,32 +1042,8 @@
         .map((item, i) => normalizeSensorRecord(item, `NASGH-${i + 1}`))
         .filter(Boolean);
 
-      normalized.sort((a, b) => {
-        if (a.idx !== null && b.idx !== null) return a.idx - b.idx;
-        return 0;
-      });
-
+      normalized.sort((a, b) => (a.idx !== null && b.idx !== null ? a.idx - b.idx : 0));
       return normalized.slice(-BATCH_TARGET_COUNT);
-    }
-
-    async function fetchAndProcessFirebaseBatch(forceProcess = false) {
-      const res = await fetch(`${FIREBASE_BASE_URL}/sensor_batch.json`, { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const payload = await res.json();
-      const records = extractRecordsFromBatchPayload(payload);
-
-      if (!records.length) {
-        return { count: 0, processed: false };
-      }
-
-      const signature = JSON.stringify(records.map((r) => [r.idx, r.t, r.m, r.ec, r.ph, r.n, r.p, r.k]));
-      if (!forceProcess && signature === lastBatchSignature) {
-        return { count: records.length, processed: false };
-      }
-
-      lastBatchSignature = signature;
-      runBackgroundIQRAndEMA(records, "Firebase 30-Batch");
-      return { count: records.length, processed: true };
     }
 
     async function syncFirebaseTelemetry(forceBatch = false) {
@@ -1084,11 +1070,13 @@
         updateProgressUI(progress, total, scanning, ts);
 
         if (batchRecords.length) {
-          const signature = JSON.stringify(batchRecords.map((r) => [r.idx, r.t, r.m, r.ec, r.ph, r.n, r.p, r.k]));
+          const signature = JSON.stringify(
+            batchRecords.map((r) => [r.idx, r.t, r.m, r.ec, r.ph, r.n, r.p, r.k])
+          );
           if (forceBatch || (progress >= BATCH_TARGET_COUNT && signature !== lastBatchSignature)) {
             lastBatchSignature = signature;
             runBackgroundIQRAndEMA(batchRecords, "Firebase 30-Batch");
-            setStatus(`اكتملت ${batchRecords.length} قراءة — تم تنفيذ IQR و EMA في الخلفية ✅`);
+            setStatus(`اكتملت ${batchRecords.length} قراءة وتمت المعالجة بنجاح`);
           }
         } else if (scanning) {
           setStatus(`جاري استقبال القراءات من Firebase (${progress}/${total})...`);
@@ -1104,42 +1092,19 @@
     function startFirebasePolling() {
       if (pollTimerId) clearInterval(pollTimerId);
       syncFirebaseTelemetry(true);
-      pollTimerId = setInterval(() => {
-        syncFirebaseTelemetry(false);
-      }, 2500);
+      pollTimerId = setInterval(() => syncFirebaseTelemetry(false), 2500);
     }
 
-    // ============ توليد وتعديل بقية القراءات (لوضع BLE المباشر) ============
     function generateSimulatedSoilData(rawSensorData) {
       const now = Date.now();
       const normalized = normalizeSensorRecord(rawSensorData, "NASGH-1") || {};
+      const realTemp = Number.isNaN(normalized.t) ? 28.5 : normalized.t;
 
-      let realTemp = normalized.t;
-      if (realTemp === undefined || isNaN(realTemp)) {
-        realTemp = 28.5;
-      }
+      const BASELINES = { m: 48.0, ec: 2400, ph: 7.1, n: 120, p: 62, k: 210 };
 
-      const BASELINES = {
-        m: 48.0,
-        ec: 2400,
-        ph: 7.10,
-        n: 120,
-        p: 62,
-        k: 210
-      };
-
-      if (!lastData || (lastReadingTimestamp && (now - lastReadingTimestamp > TEN_MINUTES_MS))) {
+      if (!lastData || (lastReadingTimestamp && now - lastReadingTimestamp > TEN_MINUTES_MS)) {
         lastReadingTimestamp = now;
-        return {
-          id: normalized.id || "NASGH-1",
-          t: realTemp,
-          m: BASELINES.m,
-          ec: BASELINES.ec,
-          ph: BASELINES.ph,
-          n: BASELINES.n,
-          p: BASELINES.p,
-          k: BASELINES.k
-        };
+        return { id: normalized.id || "NASGH-1", t: realTemp, ...BASELINES };
       }
 
       lastReadingTimestamp = now;
@@ -1160,7 +1125,7 @@
         ph: applyVariation(lastData.ph || BASELINES.ph, 5.5, 8.8, 2, 0.018),
         n: applyVariation(lastData.n || BASELINES.n, 10, 800, 0, 0.05),
         p: applyVariation(lastData.p || BASELINES.p, 2, 300, 0, 0.05),
-        k: applyVariation(lastData.k || BASELINES.k, 10, 600, 0, 0.05)
+        k: applyVariation(lastData.k || BASELINES.k, 10, 600, 0, 0.05),
       };
     }
 
@@ -1172,7 +1137,7 @@
 
       const now = new Date();
       readingMetaEl.textContent = "آخر قراءة من: " + (rawData.id || sourceLabel);
-      timeLabelEl.textContent   = "الوقت: " + formatTime(now);
+      timeLabelEl.textContent = "الوقت: " + formatTime(now);
 
       document.getElementById("tValue").textContent = Number(processedData.t).toFixed(1) + " °م";
       document.getElementById("mValue").textContent = Number(processedData.m).toFixed(1) + " ٪";
@@ -1198,7 +1163,7 @@
 
         device = await navigator.bluetooth.requestDevice({
           filters: [{ services: [SERVICE_UUID] }],
-          optionalServices: [SERVICE_UUID]
+          optionalServices: [SERVICE_UUID],
         });
 
         device.addEventListener("gattserverdisconnected", onDisconnected);
@@ -1211,9 +1176,8 @@
         await characteristic.startNotifications();
         characteristic.addEventListener("characteristicvaluechanged", handleNotification);
 
-        setStatus("متصل بعصا نَسغ بنجاح ✅");
+        setStatus("متصل بعصا نَسغ بنجاح");
         disconnectBtn.disabled = false;
-
       } catch (err) {
         console.error(err);
         setStatus("فشل في الاتصال: " + err.message, true);
@@ -1239,13 +1203,9 @@
     }
 
     function handleNotification(event) {
-      const value = event.target.value;
-      const decoder = new TextDecoder("utf-8");
-      const text = decoder.decode(value);
-
+      const text = new TextDecoder("utf-8").decode(event.target.value);
       try {
-        const data = JSON.parse(text);
-        applyReading(data, "عصا نَسغ (BLE)");
+        applyReading(JSON.parse(text), "عصا نَسغ (BLE)");
       } catch (e) {
         console.error("JSON parse error:", e);
         setStatus("وُجدت بيانات غير صالحة من البلوتوث", true);
@@ -1256,58 +1216,54 @@
     disconnectBtn.addEventListener("click", disconnect);
     fetchBatchBtn.addEventListener("click", () => syncFirebaseTelemetry(true));
 
-    // ============ AI للتوصية ============
     async function callAI() {
       if (!lastData) {
-        aiStatusEl.textContent = "لا توجد قراءة حديثة لإرسالها. انتظر اكتمال دفعة Firebase أو شغّل عصا نَسغ.";
+        aiStatusEl.textContent = "لا توجد قراءة حديثة لإرسالها.";
         return;
       }
 
       aiBtn.disabled = true;
       aiStatusEl.textContent = "جاري إرسال البيانات وتحليلها...";
-      adviceTableBody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: #607d8b;">جاري التواصل مع نموذج الذكاء الاصطناعي لتعبئة الجدول...</td></tr>`;
+      adviceTableBody.innerHTML =
+        `<tr><td colspan="3" style="text-align: center; color: #607d8b;">جاري التواصل مع نموذج الذكاء الاصطناعي...</td></tr>`;
 
       try {
         const payload = {
           soil: {
-            id:       lastData.id || "NASGH-1",
-            temp:     lastData.t,
+            id: lastData.id || "NASGH-1",
+            temp: lastData.t,
             moisture: lastData.m,
-            ec:       lastData.ec,
-            ph:       lastData.ph,
-            n:        lastData.n,
-            p:        lastData.p,
-            k:        lastData.k
+            ec: lastData.ec,
+            ph: lastData.ph,
+            n: lastData.n,
+            p: lastData.p,
+            k: lastData.k,
           },
           language: "ar",
           plantName: plantNameInput.value.trim() || null,
           stage: plantStageSelect.value || null,
           targets: lastTargets || null,
           statusSummary: lastStatusSummary || null,
-          pipelineMeta: lastProcessedPipeline || null
+          pipelineMeta: lastProcessedPipeline || null,
         };
 
         const res = await fetch(AI_API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
         });
 
-        if (!res.ok) {
-          throw new Error("HTTP " + res.status);
-        }
+        if (!res.ok) throw new Error("HTTP " + res.status);
 
         const adviceText = await res.text();
-
-        aiStatusEl.textContent = "تم استلام التوصية بنجاح ✅";
+        aiStatusEl.textContent = "تم استلام التوصية بنجاح";
         lastAdviceText = adviceText;
-
         adviceTableBody.innerHTML = adviceText;
-
       } catch (err) {
         console.error(err);
         aiStatusEl.textContent = "حدث خطأ أثناء طلب التوصية.";
-        adviceTableBody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: #b71c1c;">تحقق من اتصال الإنترنت. التفاصيل: ${err.message}</td></tr>`;
+        adviceTableBody.innerHTML =
+          `<tr><td colspan="3" style="text-align: center; color: #b71c1c;">تحقق من اتصال الإنترنت. التفاصيل: ${err.message}</td></tr>`;
       } finally {
         aiBtn.disabled = false;
       }
@@ -1315,15 +1271,14 @@
 
     aiBtn.addEventListener("click", callAI);
 
-    // ============ AI لحساب المدى المثالي + البارات ============
     const PARAM_CONFIG = [
-      { key: "temp",     field: "t",   label: "درجة الحرارة", unit: "°م" },
-      { key: "moisture", field: "m",   label: "رطوبة التربة", unit: "%" },
-      { key: "ec",       field: "ec",  label: "الملوحة EC",    unit: "µS/cm" },
-      { key: "ph",       field: "ph",  label: "درجة الحموضة pH", unit: "" },
-      { key: "n",        field: "n",   label: "النيتروجين (N)", unit: "mg/kg" },
-      { key: "p",        field: "p",   label: "الفوسفور (P)", unit: "mg/kg" },
-      { key: "k",        field: "k",   label: "البوتاسيوم (K)", unit: "mg/kg" }
+      { key: "temp", field: "t", label: "درجة الحرارة", unit: "°م" },
+      { key: "moisture", field: "m", label: "رطوبة التربة", unit: "%" },
+      { key: "ec", field: "ec", label: "الملوحة EC", unit: "µS/cm" },
+      { key: "ph", field: "ph", label: "درجة الحموضة pH", unit: "" },
+      { key: "n", field: "n", label: "النيتروجين (N)", unit: "mg/kg" },
+      { key: "p", field: "p", label: "الفوسفور (P)", unit: "mg/kg" },
+      { key: "k", field: "k", label: "البوتاسيوم (K)", unit: "mg/kg" },
     ];
 
     function clearTargetsTable() {
@@ -1347,8 +1302,7 @@
 
       PARAM_CONFIG.forEach((p) => {
         const cfg = targets && targets[p.key];
-        const valueRaw = lastData[p.field];
-        const value = typeof valueRaw === "number" ? valueRaw : Number(valueRaw);
+        const value = Number(lastData[p.field]);
 
         const tr = document.createElement("tr");
 
@@ -1357,17 +1311,14 @@
         tr.appendChild(nameTd);
 
         const valueTd = document.createElement("td");
-        if (isNaN(value)) {
-          valueTd.textContent = "--";
-        } else {
-          valueTd.textContent =
-            value.toFixed(p.key === "ph" ? 2 : (p.key === "temp" ? 1 : 0)) +
-            (p.unit ? " " + p.unit : "");
-        }
+        valueTd.textContent = Number.isNaN(value)
+          ? "--"
+          : value.toFixed(p.key === "ph" ? 2 : p.key === "temp" ? 1 : 0) + (p.unit ? " " + p.unit : "");
         tr.appendChild(valueTd);
 
         const rangeTd = document.createElement("td");
-        let min = null, max = null;
+        let min = null;
+        let max = null;
         if (cfg && typeof cfg.min === "number" && typeof cfg.max === "number") {
           min = cfg.min;
           max = cfg.max;
@@ -1390,7 +1341,7 @@
         let statusClass = "";
         let percent = 40;
 
-        if (!isNaN(value) && min !== null && max !== null && max > min) {
+        if (!Number.isNaN(value) && min !== null && max !== null && max > min) {
           if (value < min) {
             statusText = "نقص";
             statusClass = "bar-low";
@@ -1410,7 +1361,6 @@
 
         bar.className = "bar-fill " + statusClass;
         bar.style.width = percent + "%";
-
         wrapper.appendChild(bar);
         statusTd.appendChild(wrapper);
 
@@ -1424,18 +1374,18 @@
 
         lastStatusSummary[p.key] = {
           label: p.label,
-          value: isNaN(value) ? null : value,
+          value: Number.isNaN(value) ? null : value,
           unit: p.unit,
-          min: min,
-          max: max,
-          status: statusText
+          min,
+          max,
+          status: statusText,
         };
       });
     }
 
     async function callTargetsAI() {
       if (!lastData) {
-        targetsStatusEl.textContent = "لا توجد قراءة حديثة من عصا نَسغ. خذ قراءة أولاً.";
+        targetsStatusEl.textContent = "لا توجد قراءة حديثة من عصا نَسغ.";
         return;
       }
 
@@ -1448,23 +1398,21 @@
       }
 
       targetsBtn.disabled = true;
-      targetsStatusEl.textContent = "جاري حساب أفضل القراءات حسب نوع النبات ومرحلة النمو...";
+      targetsStatusEl.textContent = "جاري حساب أفضل القراءات...";
       clearTargetsTable();
 
       try {
-        const payload = { plantName, stage, soil: lastData };
-
         const res = await fetch(TARGETS_API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ plantName, stage, soil: lastData }),
         });
 
         if (!res.ok) throw new Error("HTTP " + res.status);
 
         const data = await res.json();
         buildTargetsTable(data.targets || {});
-        targetsStatusEl.textContent = "تم حساب المدى المثالي لكل عنصر ✅";
+        targetsStatusEl.textContent = "تم حساب المدى المثالي لكل عنصر";
       } catch (err) {
         console.error(err);
         targetsStatusEl.textContent = "صار خطأ في الاتصال، جرّب مرة ثانية.";
@@ -1475,7 +1423,6 @@
 
     targetsBtn.addEventListener("click", callTargetsAI);
 
-    // ============ تفعيل حفظ الجلسة المباشر إلى Firebase ============
     async function saveSession() {
       if (!lastData) {
         saveStatusEl.textContent = "لا توجد قراءة لحفظها.";
@@ -1501,7 +1448,7 @@
           ph: lastData.ph,
           n: lastData.n,
           p: lastData.p,
-          k: lastData.k
+          k: lastData.k,
         },
         plantName: plantNameInput.value.trim() || null,
         stage: plantStageSelect.value || null,
@@ -1509,21 +1456,19 @@
         statusSummary: lastStatusSummary,
         advice: lastAdviceText,
         pipelineMeta: lastProcessedPipeline || null,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
       };
 
       try {
         const res = await fetch("https://nasgh1-default-rtdb.firebaseio.com/soil_history.json", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
         });
 
-        if (!res.ok) {
-          throw new Error("HTTP Error " + res.status);
-        }
+        if (!res.ok) throw new Error("HTTP Error " + res.status);
 
-        saveStatusEl.textContent = "تم حفظ الجلسة في الفايربيس والداشبورد بنجاح ✅";
+        saveStatusEl.textContent = "تم حفظ الجلسة في الفايربيس والداشبورد بنجاح";
       } catch (err) {
         console.error("Save session error:", err);
         saveStatusEl.textContent = "صار خطأ أثناء الحفظ: " + err.message;
@@ -1534,7 +1479,46 @@
 
     saveSessionBtn.addEventListener("click", saveSession);
 
-    // ======== CHAT BOT + CAMERA LOGIC ========
+    async function sendReportToWhatsapp() {
+      if (!lastData) {
+        whatsappStatusEl.textContent = "لا توجد قراءة لإرسالها.";
+        return;
+      }
+      const to = whatsappPhoneInput.value.trim();
+      if (!to) {
+        whatsappStatusEl.textContent = "اكتب رقم الواتساب بصيغة دولية مثل +9689xxxxxxx.";
+        return;
+      }
+
+      sendWhatsappBtn.disabled = true;
+      whatsappStatusEl.textContent = "جاري إرسال التقرير عبر واتساب...";
+
+      try {
+        const res = await fetch(WHATSAPP_API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            to,
+            soil: lastData,
+            plantName: plantNameInput.value.trim() || null,
+            stage: plantStageSelect.value || null,
+            statusSummary: lastStatusSummary || null,
+            advice: lastAdviceText || "",
+            pipelineMeta: lastProcessedPipeline || null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        whatsappStatusEl.textContent = `تم إرسال التقرير بنجاح (${data.status || "queued"})`;
+      } catch (err) {
+        whatsappStatusEl.textContent = `تعذر الإرسال: ${err.message}`;
+      } finally {
+        sendWhatsappBtn.disabled = false;
+      }
+    }
+
+    sendWhatsappBtn.addEventListener("click", sendReportToWhatsapp);
+
     const chatToggle = document.getElementById("chatToggle");
     const chatPanel = document.getElementById("chatPanel");
     const chatCloseBtn = document.getElementById("chatCloseBtn");
@@ -1552,16 +1536,14 @@
     let chatHistory = [];
     let chatSelectedImageBase64 = null;
 
-    chatCameraBtn.addEventListener("click", () => {
-      chatCameraInput.click();
-    });
+    chatCameraBtn.addEventListener("click", () => chatCameraInput.click());
 
     chatCameraInput.addEventListener("change", (e) => {
       const file = e.target.files[0];
       if (!file) return;
 
       const reader = new FileReader();
-      reader.onload = function(evt) {
+      reader.onload = (evt) => {
         chatSelectedImageBase64 = evt.target.result;
         chatImagePreview.src = chatSelectedImageBase64;
         chatImagePreviewArea.style.display = "block";
@@ -1579,7 +1561,7 @@
     function appendMessage(role, text, imageBase64 = null) {
       const div = document.createElement("div");
       div.className = "chat-msg " + role;
-      
+
       if (imageBase64) {
         const img = document.createElement("img");
         img.src = imageBase64;
@@ -1614,40 +1596,30 @@
       chatCameraInput.value = "";
       chatImagePreviewArea.style.display = "none";
 
-      chatStatus.textContent = imageToSend 
-        ? "جاري فحص الصورة والتحليل..." 
-        : "نَسغ يحضّر لك جواب مبسط...";
+      chatStatus.textContent = imageToSend ? "جاري فحص الصورة..." : "نَسغ يحضّر لك جواباً...";
 
       try {
-        const payload = {
-          message: text,
-          image: imageToSend || null,
-          history: chatHistory,
-          soil: lastData || null
-        };
-
         const res = await fetch(CHAT_API_URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({
+            message: text,
+            image: imageToSend || null,
+            history: chatHistory,
+            soil: lastData || null,
+          }),
         });
 
-        if (!res.ok) {
-          throw new Error("HTTP " + res.status);
-        }
+        if (!res.ok) throw new Error("HTTP " + res.status);
 
-        const reply = await res.text() || "صار عندي تعذّر بسيط في الرد، جرّب تعيد سؤالك أو غيّر صياغته شوي أخوي.";
-
+        const reply = (await res.text()) || "تعذّر الحصول على رد، جرّب مرة أخرى.";
         appendMessage("assistant", reply);
         chatHistory.push({ role: "assistant", content: reply });
         chatStatus.textContent = "جاهز لسؤال زراعي جديد 🌿";
       } catch (err) {
         console.error(err);
-        appendMessage(
-          "assistant",
-          "حياك أخوي، صار خطأ في الاتصال بالخادم. تأكد من الإنترنت وجرب مرة ثانية."
-        );
-        chatStatus.textContent = "تعذّر الاتصال، جرّب بعد قليل.";
+        appendMessage("assistant", "صار خطأ في الاتصال بالخادم. تأكد من الإنترنت وجرّب مرة ثانية.");
+        chatStatus.textContent = "تعذّر الاتصال";
       }
     }
 
@@ -1680,7 +1652,7 @@
     document.addEventListener("DOMContentLoaded", () => {
       appendMessage(
         "assistant",
-        "حياك أخوي، أنا مساعد نَسغ الزراعي. اسألني عن التربة، الري أو التسميد، أو صور لي النبات 📷 وجمعتهم لك هنا! 🌿"
+        "حياك أخوي، أنا مساعد نَسغ الزراعي. اسألني عن التربة أو الري أو التسميد، أو ارفق صورة للنبات 📷"
       );
       startFirebasePolling();
     });
