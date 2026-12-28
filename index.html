@@ -292,28 +292,19 @@
       box-shadow: 0 4px 12px rgba(17, 27, 33, 0.08);
     }
 
-    .friend-msg-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      color: #075e54;
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
-
     .friend-msg-body {
       white-space: pre-line;
       font-size: 13px;
-      line-height: 1.65;
+      line-height: 1.7;
     }
 
     .copy-msg-btn {
+      margin-top: 8px;
       border: 1px solid #9bd18a;
       background: #ffffff;
       color: #075e54;
       border-radius: 999px;
-      padding: 3px 10px;
+      padding: 4px 12px;
       font-size: 11px;
       cursor: pointer;
     }
@@ -648,11 +639,8 @@
       </table>
 
       <div id="friendSummaryBox" class="friend-msg-card" style="display: none;">
-        <div class="friend-msg-header">
-          <span>ملخص صديق (واتساب)</span>
-          <button id="copyFriendMsgBtn" class="copy-msg-btn" type="button">نسخ الرسالة</button>
-        </div>
         <div id="friendSummaryText" class="friend-msg-body"></div>
+        <button id="copyFriendMsgBtn" class="copy-msg-btn" type="button">نسخ الرسالة</button>
       </div>
 
       <button id="saveSessionBtn" class="btn" style="margin-top: 12px;" type="button">
@@ -1139,27 +1127,62 @@
     disconnectBtn.addEventListener("click", disconnect);
     fetchBatchBtn.addEventListener("click", () => syncTelemetry(true));
 
+    function stripNumbersForText(str) {
+      return String(str || "")
+        .replace(/\(\s*[^)]*\d[^)]*\)/g, "")
+        .replace(/\b\d+(?:[.,:/-]\d+)*\s*(?:%|٪|mg\/kg|µs\/cm|°م|مل|جرام|جم|كجم|لتر|دقائق|دقيقة|npk|map)?\b/gi, "")
+        .replace(/\s*[-–—:]\s*$/g, "")
+        .replace(/\s{2,}/g, " ")
+        .replace(/\(\s*\)/g, "")
+        .trim();
+    }
+
+    function prioritizeAdviceItems(items) {
+      const rank = (item) => {
+        const text = `${item.problem} ${item.solution}`.toLowerCase();
+        if (text.includes("ec") || text.includes("ملوح") || text.includes("غسل") || text.includes("أملاح")) return 0;
+        if (text.includes("ph") || text.includes("حموض") || text.includes("قلو")) return 1;
+        if (text.includes("رطوب") || text.includes("ري") || text.includes("جفاف")) return 2;
+        if (text.includes("فوسفور") || text.includes("map") || text.includes("نيتروجين") || text.includes("بوتاسيوم") || text.includes("npk")) return 3;
+        return 4;
+      };
+      return [...items].sort((a, b) => rank(a) - rank(b));
+    }
+
     function buildFriendWhatsappMessage() {
       const rows = Array.from(adviceTableBody.querySelectorAll("tr"));
-      const items = rows
+      const rawItems = rows
         .map((tr) => {
           const cells = Array.from(tr.querySelectorAll("td")).map((td) => td.textContent.trim());
           if (cells.length < 3) return null;
-          return { problem: cells[0], solution: cells[1], amount: cells[2] };
+          return {
+            problem: stripNumbersForText(cells[0]),
+            solution: stripNumbersForText(cells[1]),
+          };
         })
-        .filter(Boolean);
+        .filter((item) => item && (item.problem || item.solution));
 
-      if (!items.length) return "";
+      if (!rawItems.length) return "";
 
-      const lines = items.map(
-        (item) => `• ${item.problem}: ${item.solution} (${item.amount}).`
+      const items = prioritizeAdviceItems(rawItems);
+      const lines = items.map((item) => {
+        if (item.problem && item.solution) return `• ${item.problem}: ${item.solution}`;
+        return `• ${item.problem || item.solution}`;
+      });
+
+      const hasHighSalinity = rawItems.some((item) =>
+        /ec|ملوح|أملاح/i.test(`${item.problem} ${item.solution}`)
+      );
+      const hasFertilizer = rawItems.some((item) =>
+        /npk|سماد|نيتروجين|بوتاسيوم|فوسفور|map|يوريا|نترات/i.test(`${item.problem} ${item.solution}`)
       );
 
-      return [
-        ...lines,
-        "",
-        "ابدأ باللي يضبط التوازن أولاً، وإذا احتجت تعديل أنا موجود.",
-      ].join("\n");
+      const closing =
+        hasHighSalinity && hasFertilizer
+          ? "رتّبها بالترتيب: غسل أو تخفيف الملوحة وضبط الحموضة أولاً، وبعدها أضف الأسمدة بحذر حتى لا يرتفع الضغط الملحي."
+          : "ابدأ باللي يضبط التوازن أولاً، وإذا احتجت تعديل أنا موجود.";
+
+      return [...lines, "", closing].join("\n");
     }
 
     function renderFriendSummary() {
