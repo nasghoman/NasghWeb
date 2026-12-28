@@ -575,12 +575,12 @@
     <div class="card">
       <div class="ai-title">توصية نَسغ بالذكاء الاصطناعي</div>
       <div class="ai-status" id="aiStatus">
-        أدخل نوع النبات ومرحلة النمو، وسيقوم محلل الذكاء الاصطناعي بالمقارنة والتوصية مباشرة.
+        أدخل نوع النبات ومرحلة النمو، وسيقوم محلل الذكاء الاصطناعي بالمقارنة ومراعاة تعارض الأسمدة تلقائياً.
       </div>
 
       <div class="plant-form">
         <label for="plantNameInput">نوع النبات</label>
-        <input id="plantNameInput" type="text" placeholder="مثال: طماطم، خيار، ليمون..." />
+        <input id="plantNameInput" type="text" placeholder="مثال: باذنجان، طماطم، خيار..." />
 
         <label for="plantStageSelect">مرحلة النمو الحالية</label>
         <select id="plantStageSelect">
@@ -628,14 +628,14 @@
         <div class="chat-title">مساعد نَسغ</div>
         <div id="chatStatus" class="chat-status">جاهز لأسئلتك الزراعية 🌿</div>
       </div>
-      <button class="chat-close" id="chatCloseBtn" type="button">&times;</button>
+      <button class="chat-close" id="chatCloseBtn" type="button">×</button>
     </div>
 
     <div id="chatMessages" class="chat-messages"></div>
 
     <div id="chatImagePreviewArea" class="chat-image-preview">
       <img id="chatImagePreview" src="" alt="المعاينة" />
-      <button id="chatRemoveImageBtn" class="remove-img-btn" type="button">&times;</button>
+      <button id="chatRemoveImageBtn" class="remove-img-btn" type="button">×</button>
     </div>
 
     <div class="chat-input-row">
@@ -1102,9 +1102,9 @@
       const stage = plantStageSelect.value || null;
 
       aiBtn.disabled = true;
-      aiStatusEl.textContent = "جاري إرسال القراءات وبيانات النبات للمقارنة والتحليل...";
+      aiStatusEl.textContent = "جاري مقارنة القراءات وفحص تعارض الأسمدة...";
       adviceTableBody.innerHTML =
-        `<tr><td colspan="3" style="text-align: center; color: #607d8b;">جاري مقارنة القراءات بالمدى المناسب للنبات وتوليد التوصية...</td></tr>`;
+        `<tr><td colspan="3" style="text-align: center; color: #607d8b;">جاري التحليل وتحديد البدائل الآمنة...</td></tr>`;
 
       try {
         const payload = {
@@ -1122,6 +1122,8 @@
           plantName,
           stage,
           autoCompare: true,
+          enforceCrossEffects: true,
+          requireAlternatives: true,
           pipelineMeta: lastProcessedPipeline || null,
         };
 
