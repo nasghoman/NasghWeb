@@ -286,8 +286,8 @@
       display: grid;
       grid-template-columns: 1fr;
       gap: 6px;
-      margin-top: 4px;
-      margin-bottom: 6px;
+      margin-top: 6px;
+      margin-bottom: 10px;
     }
 
     .plant-form label {
@@ -311,50 +311,6 @@
       box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.18);
       background: #ffffff;
     }
-
-    .targets-table {
-      margin-top: 6px;
-    }
-
-    .bar-wrapper {
-      width: 100%;
-      height: 12px;
-      border-radius: 999px;
-      background: #eceff1;
-      overflow: hidden;
-      margin-bottom: 3px;
-    }
-
-    .bar-fill {
-      height: 100%;
-      width: 40%;
-    }
-
-    .bar-low { background: #e53935; }
-    .bar-ok { background: #43a047; }
-    .bar-high { background: #8e24aa; }
-
-    .legend {
-      margin-top: 6px;
-      font-size: 11px;
-      color: #455a64;
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .legend-box {
-      width: 14px;
-      height: 8px;
-      border-radius: 999px;
-      display: inline-block;
-      margin-left: 3px;
-    }
-
-    .legend-box.low { background: #e53935; }
-    .legend-box.ok { background: #43a047; }
-    .legend-box.high { background: #8e24aa; }
 
     .chat-toggle {
       position: fixed;
@@ -533,12 +489,6 @@
       .topbar-right { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
       .btn { width: auto; }
     }
-
-    #targetsTable th:nth-child(4),
-    #targetsTable td:nth-child(4) {
-      width: 120px !important;
-      min-width: 120px !important;
-    }
   </style>
 </head>
 
@@ -623,9 +573,9 @@
     </div>
 
     <div class="card">
-      <div class="ai-title">إعداد النبات وأفضل القراءات</div>
-      <div class="ai-status">
-        اكتب نوع النبات واختر مرحلة النمو الحالية لمقارنة القراءة الحالية بالمدى المثالي.
+      <div class="ai-title">توصية نَسغ بالذكاء الاصطناعي</div>
+      <div class="ai-status" id="aiStatus">
+        أدخل نوع النبات ومرحلة النمو، وسيقوم محلل الذكاء الاصطناعي بالمقارنة والتوصية مباشرة.
       </div>
 
       <div class="plant-form">
@@ -640,35 +590,9 @@
           <option value="fruit-setting">مرحلة عقد الثمار</option>
           <option value="harvest">مرحلة الإثمار / الحصاد</option>
         </select>
-
-        <button id="targetsBtn" class="btn ai" type="button">حساب أفضل القراءات</button>
       </div>
 
-      <div id="targetsStatus" class="ai-status"></div>
-
-      <table id="targetsTable" class="targets-table">
-        <thead>
-          <tr>
-            <th>العنصر</th>
-            <th>قراءة عصا نَسغ</th>
-            <th>المدى المثالي</th>
-            <th>الحالة</th>
-          </tr>
-        </thead>
-        <tbody id="targetsTableBody"></tbody>
-      </table>
-
-      <div class="legend">
-        <span class="legend-box low"></span> نقص
-        <span class="legend-box ok"></span> مناسب
-        <span class="legend-box high"></span> زيادة
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="ai-title">توصية نَسغ بالذكاء الاصطناعي</div>
-      <div class="ai-status" id="aiStatus">لم يتم طلب التوصية بعد.</div>
-      <button id="aiBtn" class="btn ai">تحليل القراءات وإعطاء توصية</button>
+      <button id="aiBtn" class="btn ai" type="button">تحليل القراءات وإعطاء توصية</button>
 
       <table class="advice-table">
         <thead>
@@ -681,7 +605,7 @@
         <tbody id="adviceTableBody">
           <tr>
             <td colspan="3" style="text-align: center; color: #607d8b;">
-              عند الضغط على الزر سيتم إرسال وتحليل البيانات وعرضها في هذا الجدول.
+              عند الضغط على الزر سيتم إرسال القراءات ونوع النبات ومرحلة النمو لتحليلها ومقارنتها تلقائياً.
             </td>
           </tr>
         </tbody>
@@ -704,14 +628,14 @@
         <div class="chat-title">مساعد نَسغ</div>
         <div id="chatStatus" class="chat-status">جاهز لأسئلتك الزراعية 🌿</div>
       </div>
-      <button class="chat-close" id="chatCloseBtn" type="button">×</button>
+      <button class="chat-close" id="chatCloseBtn" type="button">&times;</button>
     </div>
 
     <div id="chatMessages" class="chat-messages"></div>
 
     <div id="chatImagePreviewArea" class="chat-image-preview">
       <img id="chatImagePreview" src="" alt="المعاينة" />
-      <button id="chatRemoveImageBtn" class="remove-img-btn" type="button">×</button>
+      <button id="chatRemoveImageBtn" class="remove-img-btn" type="button">&times;</button>
     </div>
 
     <div class="chat-input-row">
@@ -757,15 +681,12 @@
 
     const CLOUD_API_URL = "/api/soil-data";
     const AI_API_URL = "/api/nasgh-ai";
-    const TARGETS_API_URL = "/api/nasgh-targets";
     const CHAT_API_URL = "/api/nasgh-chat";
 
     let device = null;
     let characteristic = null;
     let lastData = null;
     let lastReadingTimestamp = null;
-    let lastTargets = null;
-    let lastStatusSummary = null;
     let lastAdviceText = "";
     let lastProcessedPipeline = null;
     let lastBatchSignature = "";
@@ -790,9 +711,6 @@
 
     const plantNameInput = document.getElementById("plantNameInput");
     const plantStageSelect = document.getElementById("plantStageSelect");
-    const targetsBtn = document.getElementById("targetsBtn");
-    const targetsStatusEl = document.getElementById("targetsStatus");
-    const targetsTableBody = document.getElementById("targetsTableBody");
 
     function setStatus(text, isError = false) {
       statusEl.textContent = "الحالة: " + text;
@@ -973,10 +891,6 @@
       document.getElementById("nValue").textContent = smoothedReading.n.toFixed(0) + " mg/kg";
       document.getElementById("pValue").textContent = smoothedReading.p.toFixed(0) + " mg/kg";
       document.getElementById("kValue").textContent = smoothedReading.k.toFixed(0) + " mg/kg";
-
-      if (lastTargets) {
-        buildTargetsTable(lastTargets);
-      }
 
       saveReadingToCloud(smoothedReading);
     }
@@ -1184,10 +1098,13 @@
         return;
       }
 
+      const plantName = plantNameInput.value.trim() || null;
+      const stage = plantStageSelect.value || null;
+
       aiBtn.disabled = true;
-      aiStatusEl.textContent = "جاري إرسال البيانات وتحليلها...";
+      aiStatusEl.textContent = "جاري إرسال القراءات وبيانات النبات للمقارنة والتحليل...";
       adviceTableBody.innerHTML =
-        `<tr><td colspan="3" style="text-align: center; color: #607d8b;">جاري التواصل مع نموذج الذكاء الاصطناعي...</td></tr>`;
+        `<tr><td colspan="3" style="text-align: center; color: #607d8b;">جاري مقارنة القراءات بالمدى المناسب للنبات وتوليد التوصية...</td></tr>`;
 
       try {
         const payload = {
@@ -1202,10 +1119,9 @@
             k: lastData.k,
           },
           language: "ar",
-          plantName: plantNameInput.value.trim() || null,
-          stage: plantStageSelect.value || null,
-          targets: lastTargets || null,
-          statusSummary: lastStatusSummary || null,
+          plantName,
+          stage,
+          autoCompare: true,
           pipelineMeta: lastProcessedPipeline || null,
         };
 
@@ -1218,7 +1134,7 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
 
         const adviceText = await res.text();
-        aiStatusEl.textContent = "تم استلام التوصية بنجاح";
+        aiStatusEl.textContent = "تمت المقارنة والتوصية بنجاح";
         lastAdviceText = adviceText;
         adviceTableBody.innerHTML = adviceText;
       } catch (err) {
@@ -1233,165 +1149,9 @@
 
     aiBtn.addEventListener("click", callAI);
 
-    const PARAM_CONFIG = [
-      { key: "temp", field: "t", label: "درجة الحرارة", unit: "°م" },
-      { key: "moisture", field: "m", label: "رطوبة التربة", unit: "%" },
-      { key: "ec", field: "ec", label: "الملوحة EC", unit: "µS/cm" },
-      { key: "ph", field: "ph", label: "درجة الحموضة pH", unit: "" },
-      { key: "n", field: "n", label: "النيتروجين (N)", unit: "mg/kg" },
-      { key: "p", field: "p", label: "الفوسفور (P)", unit: "mg/kg" },
-      { key: "k", field: "k", label: "البوتاسيوم (K)", unit: "mg/kg" },
-    ];
-
-    function clearTargetsTable() {
-      targetsTableBody.innerHTML = "";
-    }
-
-    function buildTargetsTable(targets) {
-      clearTargetsTable();
-      lastTargets = targets || null;
-      lastStatusSummary = {};
-
-      if (!lastData) {
-        const tr = document.createElement("tr");
-        const td = document.createElement("td");
-        td.colSpan = 4;
-        td.textContent = "لا توجد قراءة من عصا نَسغ حتى الآن.";
-        tr.appendChild(td);
-        targetsTableBody.appendChild(tr);
-        return;
-      }
-
-      PARAM_CONFIG.forEach((p) => {
-        const cfg = targets && targets[p.key];
-        const value = Number(lastData[p.field]);
-
-        const tr = document.createElement("tr");
-
-        const nameTd = document.createElement("td");
-        nameTd.textContent = p.label;
-        tr.appendChild(nameTd);
-
-        const valueTd = document.createElement("td");
-        valueTd.textContent = Number.isNaN(value)
-          ? "--"
-          : value.toFixed(p.key === "ph" ? 2 : p.key === "temp" ? 1 : 0) + (p.unit ? " " + p.unit : "");
-        tr.appendChild(valueTd);
-
-        const rangeTd = document.createElement("td");
-        let min = null;
-        let max = null;
-        if (cfg && typeof cfg.min === "number" && typeof cfg.max === "number") {
-          min = cfg.min;
-          max = cfg.max;
-          rangeTd.textContent =
-            min.toFixed(p.key === "ph" ? 2 : 0) +
-            " - " +
-            max.toFixed(p.key === "ph" ? 2 : 0) +
-            (p.unit ? " " + p.unit : "");
-        } else {
-          rangeTd.textContent = "لا يوجد مدى محدد";
-        }
-        tr.appendChild(rangeTd);
-
-        const statusTd = document.createElement("td");
-        const wrapper = document.createElement("div");
-        wrapper.className = "bar-wrapper";
-
-        const bar = document.createElement("div");
-        let statusText = "غير معروف";
-        let statusClass = "";
-        let percent = 40;
-
-        if (!Number.isNaN(value) && min !== null && max !== null && max > min) {
-          if (value < min) {
-            statusText = "نقص";
-            statusClass = "bar-low";
-          } else if (value > max) {
-            statusText = "زيادة";
-            statusClass = "bar-high";
-          } else {
-            statusText = "مناسب";
-            statusClass = "bar-ok";
-          }
-
-          const mid = (min + max) / 2;
-          if (mid > 0) {
-            percent = Math.min(100, Math.max(10, (value / mid) * 50));
-          }
-        }
-
-        bar.className = "bar-fill " + statusClass;
-        bar.style.width = percent + "%";
-        wrapper.appendChild(bar);
-        statusTd.appendChild(wrapper);
-
-        const labelDiv = document.createElement("div");
-        labelDiv.style.fontSize = "11px";
-        labelDiv.textContent = statusText;
-        statusTd.appendChild(labelDiv);
-
-        tr.appendChild(statusTd);
-        targetsTableBody.appendChild(tr);
-
-        lastStatusSummary[p.key] = {
-          label: p.label,
-          value: Number.isNaN(value) ? null : value,
-          unit: p.unit,
-          min,
-          max,
-          status: statusText,
-        };
-      });
-    }
-
-    async function callTargetsAI() {
-      if (!lastData) {
-        targetsStatusEl.textContent = "لا توجد قراءة حديثة من عصا نَسغ.";
-        return;
-      }
-
-      const plantName = plantNameInput.value.trim();
-      const stage = plantStageSelect.value;
-
-      if (!plantName || !stage) {
-        targetsStatusEl.textContent = "الرجاء إدخال نوع النبات واختيار مرحلة النمو.";
-        return;
-      }
-
-      targetsBtn.disabled = true;
-      targetsStatusEl.textContent = "جاري حساب أفضل القراءات...";
-      clearTargetsTable();
-
-      try {
-        const res = await fetch(TARGETS_API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ plantName, stage, soil: lastData }),
-        });
-
-        if (!res.ok) throw new Error("HTTP " + res.status);
-
-        const data = await res.json();
-        buildTargetsTable(data.targets || {});
-        targetsStatusEl.textContent = "تم حساب المدى المثالي لكل عنصر";
-      } catch (err) {
-        console.error(err);
-        targetsStatusEl.textContent = "صار خطأ في الاتصال، جرّب مرة ثانية.";
-      } finally {
-        targetsBtn.disabled = false;
-      }
-    }
-
-    targetsBtn.addEventListener("click", callTargetsAI);
-
     async function saveSession() {
       if (!lastData) {
         saveStatusEl.textContent = "لا توجد قراءة لحفظها.";
-        return;
-      }
-      if (!lastTargets || !lastStatusSummary) {
-        saveStatusEl.textContent = "احسب أولاً المدى المثالي قبل الحفظ.";
         return;
       }
       if (!lastAdviceText) {
@@ -1414,8 +1174,6 @@
         },
         plantName: plantNameInput.value.trim() || null,
         stage: plantStageSelect.value || null,
-        targets: lastTargets,
-        statusSummary: lastStatusSummary,
         advice: lastAdviceText,
         pipelineMeta: lastProcessedPipeline || null,
         timestamp: new Date().toISOString(),
@@ -1529,6 +1287,8 @@
             image: imageToSend || null,
             history: chatHistory,
             soil: lastData || null,
+            plantName: plantNameInput.value.trim() || null,
+            stage: plantStageSelect.value || null,
           }),
         });
 
