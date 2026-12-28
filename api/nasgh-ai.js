@@ -1,7 +1,6 @@
 // api/nasgh-ai.js
 
 export default async function handler(req, res) {
-  // ===== CORS =====
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -15,7 +14,6 @@ export default async function handler(req, res) {
   }
 
   try {
-    // ===== قراءة الـ body =====
     const bodyString = await new Promise((resolve, reject) => {
       let data = "";
       req.on("data", (c) => (data += c));
@@ -30,77 +28,61 @@ export default async function handler(req, res) {
       return res.status(400).send("Invalid JSON body");
     }
 
-    const soil          = body.soil;
-    const language      = body.language || "ar";
-    const plantName     = body.plantName || null;
-    const stage         = body.stage || null;
-    const targets       = body.targets || null;
-    const statusSummary = body.statusSummary || null; 
-    const weather       = body.weather || null;
+    const soil = body.soil;
+    const language = body.language || "ar";
+    const plantName = body.plantName || null;
+    const stage = body.stage || null;
+    const targets = body.targets || null;
+    const statusSummary = body.statusSummary || null;
+    const weather = body.weather || null;
+    const pipelineMeta = body.pipelineMeta || null;
+    const enforceCrossEffects = body.enforceCrossEffects !== false;
+    const requireAlternatives = body.requireAlternatives !== false;
 
     if (!soil) {
       return res.status(400).send("Missing soil readings");
     }
 
-    // ===== 1. البحث أولاً في Firebase Realtime Database =====
+    // البحث في السجل التاريخي يُعطَّل عند تفعيل قواعد التعارض والبدائل لضمان حداثة التوصية
     const FIREBASE_DB_URL = process.env.FIREBASE_DATABASE_URL;
-    
-    console.log("🔍 [Backend Log] جاري البحث في Firebase...");
-
-    if (FIREBASE_DB_URL) {
+    if (FIREBASE_DB_URL && !enforceCrossEffects) {
       try {
-        const fbResponse = await fetch(`${FIREBASE_DB_URL}/soil_history.json`);
-        if (fbResponse.ok) {
-          const historyData = await fbResponse.json();
-          if (historyData) {
-            const records = Object.values(historyData);
-            const matchedRecord = records.find((rec) => {
-              if (!rec.soil) return false;
-              const isPlantMatch = !plantName || rec.plantName === plantName;
-              const isStageMatch = !stage || rec.stage === stage;
-              
-              const ecDiff = Math.abs((rec.soil.ec || 0) - (soil.ec || 0));
-              const phDiff = Math.abs((rec.soil.ph || 0) - (soil.ph || 0));
-              const moistDiff = Math.abs((rec.soil.moisture || 0) - (soil.moisture || 0));
-
-              return isPlantMatch && isStageMatch && ecDiff < 50 && phDiff < 0.2 && moistDiff < 5;
-            });
-
-            if (matchedRecord && matchedRecord.advice) {
-              console.log("✅ [Backend Log] تم العثور على إجابة في الفايربيس وتخطي المودل.");
-              
-              const htmlResponse = `<tr><td>ملاحظة مسجلة سابقاً</td><td>${matchedRecord.advice}</td><td>متابعة حسب السجل</td></tr>`;
+        const fbResponse = await fetch(`${FIREBASE_DB_URL}/soil_history.json`); if (fbResponse.ok) { const historyData = await fbResponse.json(); if (historyData) { const records = Object.values(historyData); const matchedRecord = records.find((rec) => { if (!rec.soil) return false; const isPlantMatch = !plantName \vert{}\vert{} rec.plantName === plantName; const isStageMatch = !stage \vert{}\vert{} rec.stage === stage; const ecDiff = Math.abs((rec.soil.ec \vert{}\vert{} 0) - (soil.ec \vert{}\vert{} 0)); const phDiff = Math.abs((rec.soil.ph \vert{}\vert{} 0) - (soil.ph \vert{}\vert{} 0)); const moistDiff = Math.abs((rec.soil.moisture \vert{}\vert{} 0) - (soil.moisture \vert{}\vert{} 0)); return isPlantMatch && isStageMatch && ecDiff < 50 && phDiff < 0.2 && moistDiff < 5; });  if (matchedRecord && matchedRecord.advice) { const htmlResponse = `<tr><td>ملاحظة مسجلة سابقاً</td><td>${matchedRecord.advice}</td><td>متابعة حسب السجل</td></tr>`;
               return res.status(200).send(htmlResponse);
-            } else {
-              console.log("⚠️ [Backend Log] لم يوجد سجل مطابق، سيتم استخدام الذكاء الاصطناعي.");
             }
           }
         }
       } catch (fbErr) {
-        console.error("❌ [Backend Log Error]:", fbErr.message);
+        console.error("[Backend Log Error]:", fbErr.message);
       }
     }
-
-    // ===== 2. في حال عدم وجود إجابة في الفايربيس، الانتقال للذكاء الاصطناعي =====
-    console.log("🤖 [Backend Log] جاري التوليد من نموذج Gemini...");
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return res.status(500).send("Missing GEMINI_API_KEY env var");
     }
 
-    const comparison =
-      statusSummary
-        ? buildComparisonFromSummary(statusSummary)
-        : buildComparison(soil, targets);
+    const comparison = statusSummary
+      ? buildComparisonFromSummary(statusSummary)
+      : buildComparison(soil, targets);
 
-    const weatherSection = (weather && typeof weather.airTemp !== "undefined") ? `
+    const weatherSection =
+      weather && typeof weather.airTemp !== "undefined"
+        ? `
 بيانات حالة الطقس الحية بالمزرعة:
-- حرارة الجو: ${weather.airTemp}°م
-- رطوبة الهواء: ${weather.airHumidity}%
-- سرعة الرياح: ${weather.windSpeed} كم/س
-- احتمال الأمطار: ${weather.rainProbability}%
-` : "";
+- حرارة الجو: \${weather.airTemp}°م
+- رطوبة الهواء: \${weather.airHumidity}%
+- سرعة الرياح: \${weather.windSpeed} كم/س
+- احتمال الأمطار: \${weather.rainProbability}%
+`
+        : "";
+
+    const pipelineSection = pipelineMeta
+      ? `
+بيانات المعالجة الخلفية:
+- العينات النظيفة: \${pipelineMeta.cleanCount ?? "—"}/${pipelineMeta.rawCount ?? "—"} (محذوف: ${pipelineMeta.removedCount ?? 0})
+`
+      : "";
 
     const omanSoilReference = `
 المرجعية الفنية العامة للتربة في سلطنة عُمان:
@@ -113,24 +95,35 @@ export default async function handler(req, res) {
 - ملوحة التربة (EC): تتراوح بين 0.5 إلى أكثر من 8 dS/m حسب الموقع
 `;
 
+    const crossEffectRules = enforceCrossEffects
+      ? `
+قواعد إلزامية للتفاعلات والبدائل (مفعّلة):
+- راعِ أن بعض الأسمدة ترفع الملوحة (EC) أو تغيّر (pH) أو تتداخل مع عناصر أخرى (مثل ارتباط الفوسفور بالترب القلوية، أو أثر اليوريا/نترات الأمونيوم على الملوحة والحموضة، أو أثر غسل الأملاح على فقدان عناصر ذائبة).
+- \${requireAlternatives ? 'إذا كان أي سماد أو منتج غير مناسب أو يفاقم معياراً آخر، اكتب صراحةً: "غير مناسب: <السبب> — البديل: <البديل الآمن>" ضمن عمود الحل المقترح.' : ""}
+- رتب المعالجات بحيث لا تتفاقم الملوحة أو القلوية، واذكر في عمود الكمية المناسبة الجرعة العملية والترتيب/التنبيه المختصر.
+`
+      : "";
+
     const promptText = `
 هذه قراءات تربة من جهاز نَسغ (soilReadings):
-${JSON.stringify(soil, null, 2)}
+\${JSON.stringify(soil, null, 2)}
 
-${plantName ? `نوع النبات: ${plantName}\n` : ""}
+\${plantName ? `نوع النبات: ${plantName}\n` : ""}
 ${stage ? `مرحلة النمو الحالية: ${stage}\n` : ""}
 ${weatherSection}
+${pipelineSection}
 
 تحليل جاهز بين القراءات والحدود المثالية:
 ${comparison}
 
 ${omanSoilReference}
+${crossEffectRules}
 
 المطلوب:
-اكتب توصية زراعية **مختصرة جداً ومباشرة (المفيد فقط)** باللغة ${language} موجهة لمزارع عُماني، في شكل أسطر جدول HTML فقط <tr><td>...</td></tr> تتكون من ثلاثة أعمدة لكل مشكلة رصدتها:
-1. المشكلة الحالية (كلمات معدودة جداً، مثل: نقص نيتروجين، جفاف تربة...).
-2. الحل المقترح (جملة قصيرة ومختصرة بدون أي شرح مطول لتبدو مرتبة في اللوحة).
-3. الكمية المناسبة (استخدم وحدات قياس صغيرة وعملية فقط مثل: جرام/متر مربع، كجم/شجرة، لتر/متر مربع، أو دقائق الري. ممنوع استخدام الفدان أو الهكتار).
+قارن القراءات تلقائياً بمتطلبات نوع النبات ومرحلة النمو، واكتب توصية زراعية **مختصرة جداً ومباشرة** باللغة ${language} موجهة لمزارع عُماني، في شكل أسطر جدول HTML فقط <tr><td>...</td></tr> تتكون من ثلاثة أعمدة لكل مشكلة رصدتها:
+1. المشكلة الحالية (كلمات معدودة جداً).
+2. الحل المقترح (مختصر مع ذكر عدم ملاءمة المنتج والبديل إن وُجد).
+3. الكمية المناسبة (استخدم وحدات صغيرة وعملية فقط مثل: جرام/متر مربع، كجم/شجرة، لتر/متر مربع، أو دقائق الري. ممنوع استخدام الفدان أو الهكتار).
 
 الشروط العامة والتنسيق:
 - ممنوع منعاً باتاً كتابة أي مقدمة أو خاتمة نصية.
@@ -147,10 +140,10 @@ ${omanSoilReference}
     };
 
     const MODELS = [
-  "gemini-flash-latest",
-  "gemini-2.5-flash",
-  "gemini-3.5-flash",
-  "gemini-3.1-flash-lite"
+      "gemini-flash-latest",
+      "gemini-2.5-flash",
+      "gemini-3.5-flash",
+      "gemini-3.1-flash-lite",
     ];
 
     const baseUrl = "https://generativelanguage.googleapis.com/v1/models";
@@ -178,11 +171,9 @@ ${omanSoilReference}
         if (text) {
           text = text.trim();
           text = text.replace(/```html/gi, "").replace(/```/g, "").trim();
-          console.log(`✅ [Backend Log] تم التوليد بنجاح عبر نموذج: ${model}`);
           return res.status(200).send(text);
-        } else {
-          lastError = "Empty response " + model;
         }
+        lastError = "Empty response " + model;
       } catch (err) {
         lastError = err.message;
       }
@@ -197,7 +188,9 @@ ${omanSoilReference}
 }
 
 function buildComparison(soil, targets) {
-  if (!targets) return "لا توجد حدود مثالية في الطلب، استخدم القراءات فقط.";
+  if (!targets) {
+    return "لا توجد حدود مثالية مسبقة؛ قارن القراءات مباشرة بالمدى المناسب لنوع النبات ومرحلة النمو.";
+  }
 
   const params = [
     { key: "temp", label: "درجة الحرارة", field: "temp", unit: "°م" },
@@ -211,7 +204,7 @@ function buildComparison(soil, targets) {
     { key: "humic", label: "مؤشر الهيوميك أسيد", field: "humic", unit: "" },
   ];
 
-  let lines = [];
+  const lines = [];
 
   for (const p of params) {
     const t = targets[p.key];
@@ -233,16 +226,14 @@ function buildComparison(soil, targets) {
     );
   }
 
-  if (!lines.length) {
-    return "لم أستطع مطابقة القراءات مع الحدود المثالية، استخدم القراءات فقط.";
-  }
-
-  return lines.join("\n");
+  return lines.length
+    ? lines.join("\n")
+    : "لم أستطع مطابقة القراءات مع الحدود المثالية؛ قارن القراءات مباشرة حسب النبات والمرحلة.";
 }
 
 function buildComparisonFromSummary(statusSummary) {
   if (!statusSummary || typeof statusSummary !== "object") {
-    return "لا يوجد statusSummary، استخدم القراءات فقط.";
+    return "لا يوجد statusSummary؛ قارن القراءات مباشرة حسب النبات والمرحلة.";
   }
 
   const lines = [];
@@ -251,11 +242,11 @@ function buildComparisonFromSummary(statusSummary) {
     const info = statusSummary[key];
     if (!info) continue;
 
-    const label  = info.label || key;
-    const value  = typeof info.value === "number" ? info.value : Number(info.value);
-    const unit   = info.unit || "";
-    const min    = typeof info.min === "number" ? info.min : Number(info.min);
-    const max    = typeof info.max === "number" ? info.max : Number(info.max);
+    const label = info.label || key;
+    const value = typeof info.value === "number" ? info.value : Number(info.value);
+    const unit = info.unit || "";
+    const min = typeof info.min === "number" ? info.min : Number(info.min);
+    const max = typeof info.max === "number" ? info.max : Number(info.max);
     const status = info.status || "غير معروف";
 
     lines.push(
@@ -263,9 +254,7 @@ function buildComparisonFromSummary(statusSummary) {
     );
   }
 
-  if (!lines.length) {
-    return "statusSummary موجود لكن فاضي، استخدم القراءات فقط.";
-  }
-
-  return lines.join("\n");
+  return lines.length
+    ? lines.join("\n")
+    : "statusSummary فارغ؛ قارن القراءات مباشرة حسب النبات والمرحلة.";
 }
