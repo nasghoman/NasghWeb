@@ -282,6 +282,42 @@
       background: #ffffff;
     }
 
+    .friend-msg-card {
+      margin-top: 12px;
+      background: #e7ffdb;
+      border: 1px solid #b8e6a8;
+      border-radius: 14px 14px 4px 14px;
+      padding: 12px 14px;
+      color: #111b21;
+      box-shadow: 0 4px 12px rgba(17, 27, 33, 0.08);
+    }
+
+    .friend-msg-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #075e54;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .friend-msg-body {
+      white-space: pre-line;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .copy-msg-btn {
+      border: 1px solid #9bd18a;
+      background: #ffffff;
+      color: #075e54;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
     .plant-form {
       display: grid;
       grid-template-columns: 1fr;
@@ -611,6 +647,14 @@
         </tbody>
       </table>
 
+      <div id="friendSummaryBox" class="friend-msg-card" style="display: none;">
+        <div class="friend-msg-header">
+          <span>ملخص صديق (واتساب)</span>
+          <button id="copyFriendMsgBtn" class="copy-msg-btn" type="button">نسخ الرسالة</button>
+        </div>
+        <div id="friendSummaryText" class="friend-msg-body"></div>
+      </div>
+
       <button id="saveSessionBtn" class="btn" style="margin-top: 12px;" type="button">
         حفظ هذه البيانات في الداشبورد
       </button>
@@ -705,6 +749,9 @@
 
     const aiStatusEl = document.getElementById("aiStatus");
     const adviceTableBody = document.getElementById("adviceTableBody");
+    const friendSummaryBox = document.getElementById("friendSummaryBox");
+    const friendSummaryText = document.getElementById("friendSummaryText");
+    const copyFriendMsgBtn = document.getElementById("copyFriendMsgBtn");
     const aiBtn = document.getElementById("aiBtn");
     const saveSessionBtn = document.getElementById("saveSessionBtn");
     const saveStatusEl = document.getElementById("saveStatus");
@@ -1092,6 +1139,59 @@
     disconnectBtn.addEventListener("click", disconnect);
     fetchBatchBtn.addEventListener("click", () => syncTelemetry(true));
 
+    function buildFriendWhatsappMessage() {
+      const rows = Array.from(adviceTableBody.querySelectorAll("tr"));
+      const items = rows
+        .map((tr) => {
+          const cells = Array.from(tr.querySelectorAll("td")).map((td) => td.textContent.trim());
+          if (cells.length < 3) return null;
+          return { problem: cells[0], solution: cells[1], amount: cells[2] };
+        })
+        .filter(Boolean);
+
+      if (!items.length) return "";
+
+      const plant = plantNameInput.value.trim();
+      const stage = plantStageSelect.options[plantStageSelect.selectedIndex]?.text || "";
+      const header = plant || stage
+        ? `هلا أخوي، شفت قراءات ${plant || "النبات"}${stage ? ` (${stage})` : ""} وهذي الزبدة:`
+        : "هلا أخوي، شفت قراءات التربة وهذي الزبدة:";
+
+      const lines = items.map((item, i) => `${i + 1}) ${item.problem}: ${item.solution} (${item.amount}).`);
+
+      return [
+        header,
+        "",
+        ...lines,
+        "",
+        "ابدأ باللي يضبط التوازن أولاً، وإذا احتجت تعديل أنا موجود.",
+      ].join("\n");
+    }
+
+    function renderFriendSummary() {
+      const msg = buildFriendWhatsappMessage();
+      if (!msg) {
+        friendSummaryBox.style.display = "none";
+        return;
+      }
+      friendSummaryText.textContent = msg;
+      friendSummaryBox.style.display = "block";
+    }
+
+    copyFriendMsgBtn.addEventListener("click", async () => {
+      const text = friendSummaryText.textContent || "";
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        copyFriendMsgBtn.textContent = "تم النسخ";
+        setTimeout(() => {
+          copyFriendMsgBtn.textContent = "نسخ الرسالة";
+        }, 1500);
+      } catch {
+        copyFriendMsgBtn.textContent = "تعذر النسخ";
+      }
+    });
+
     async function callAI() {
       if (!lastData) {
         aiStatusEl.textContent = "لا توجد قراءة حديثة لإرسالها.";
@@ -1102,6 +1202,7 @@
       const stage = plantStageSelect.value || null;
 
       aiBtn.disabled = true;
+      friendSummaryBox.style.display = "none";
       aiStatusEl.textContent = "جاري مقارنة القراءات وفحص تعارض الأسمدة...";
       adviceTableBody.innerHTML =
         `<tr><td colspan="3" style="text-align: center; color: #607d8b;">جاري التحليل وتحديد البدائل الآمنة...</td></tr>`;
@@ -1133,17 +1234,20 @@
           body: JSON.stringify(payload),
         });
 
-        if (!res.ok) throw new Error("HTTP " + res.status);
+        const responseText = await res.text();
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} — ${responseText || "فشل الخادم"}`);
+        }
 
-        const adviceText = await res.text();
         aiStatusEl.textContent = "تمت المقارنة والتوصية بنجاح";
-        lastAdviceText = adviceText;
-        adviceTableBody.innerHTML = adviceText;
+        lastAdviceText = responseText;
+        adviceTableBody.innerHTML = responseText;
+        renderFriendSummary();
       } catch (err) {
         console.error(err);
         aiStatusEl.textContent = "حدث خطأ أثناء طلب التوصية.";
         adviceTableBody.innerHTML =
-          `<tr><td colspan="3" style="text-align: center; color: #b71c1c;">تحقق من اتصال الإنترنت. التفاصيل: ${err.message}</td></tr>`;
+          `<tr><td colspan="3" style="text-align: center; color: #b71c1c;">تعذر إتمام التحليل. التفاصيل: ${err.message}</td></tr>`;
       } finally {
         aiBtn.disabled = false;
       }
@@ -1177,6 +1281,7 @@
         plantName: plantNameInput.value.trim() || null,
         stage: plantStageSelect.value || null,
         advice: lastAdviceText,
+        friendSummary: friendSummaryText.textContent || null,
         pipelineMeta: lastProcessedPipeline || null,
         timestamp: new Date().toISOString(),
       };
