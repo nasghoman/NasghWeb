@@ -1,5 +1,23 @@
 // api/nasgh-ai.js
 
+async function readJsonBody(req) {
+  if (req.body && typeof req.body === "object") {
+    return req.body;
+  }
+  if (typeof req.body === "string" && req.body.trim()) {
+    return JSON.parse(req.body);
+  }
+  const raw = await new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (chunk) => {
+      data += chunk;
+    });
+    req.on("end", () => resolve(data));
+    req.on("error", reject);
+  });
+  return raw ? JSON.parse(raw) : {};
+}
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -14,16 +32,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    const bodyString = await new Promise((resolve, reject) => {
-      let data = "";
-      req.on("data", (c) => (data += c));
-      req.on("end", () => resolve(data));
-      req.on("error", reject);
-    });
-
     let body = {};
     try {
-      body = JSON.parse(bodyString || "{}");
+      body = await readJsonBody(req);
     } catch {
       return res.status(400).send("Invalid JSON body");
     }
@@ -39,22 +50,8 @@ export default async function handler(req, res) {
     const enforceCrossEffects = body.enforceCrossEffects !== false;
     const requireAlternatives = body.requireAlternatives !== false;
 
-    if (!soil) {
+    if (!soil || typeof soil !== "object") {
       return res.status(400).send("Missing soil readings");
-    }
-
-    // البحث في السجل التاريخي يُعطَّل عند تفعيل قواعد التعارض والبدائل لضمان حداثة التوصية
-    const FIREBASE_DB_URL = process.env.FIREBASE_DATABASE_URL;
-    if (FIREBASE_DB_URL && !enforceCrossEffects) {
-      try {
-        const fbResponse = await fetch(`${FIREBASE_DB_URL}/soil_history.json`); if (fbResponse.ok) { const historyData = await fbResponse.json(); if (historyData) { const records = Object.values(historyData); const matchedRecord = records.find((rec) => { if (!rec.soil) return false; const isPlantMatch = !plantName \vert{}\vert{} rec.plantName === plantName; const isStageMatch = !stage \vert{}\vert{} rec.stage === stage; const ecDiff = Math.abs((rec.soil.ec \vert{}\vert{} 0) - (soil.ec \vert{}\vert{} 0)); const phDiff = Math.abs((rec.soil.ph \vert{}\vert{} 0) - (soil.ph \vert{}\vert{} 0)); const moistDiff = Math.abs((rec.soil.moisture \vert{}\vert{} 0) - (soil.moisture \vert{}\vert{} 0)); return isPlantMatch && isStageMatch && ecDiff < 50 && phDiff < 0.2 && moistDiff < 5; });  if (matchedRecord && matchedRecord.advice) { const htmlResponse = `<tr><td>ملاحظة مسجلة سابقاً</td><td>${matchedRecord.advice}</td><td>متابعة حسب السجل</td></tr>`;
-              return res.status(200).send(htmlResponse);
-            }
-          }
-        }
-      } catch (fbErr) {
-        console.error("[Backend Log Error]:", fbErr.message);
-      }
     }
 
     const apiKey = process.env.GEMINI_API_KEY;
@@ -70,17 +67,17 @@ export default async function handler(req, res) {
       weather && typeof weather.airTemp !== "undefined"
         ? `
 بيانات حالة الطقس الحية بالمزرعة:
-- حرارة الجو: \${weather.airTemp}°م
-- رطوبة الهواء: \${weather.airHumidity}%
-- سرعة الرياح: \${weather.windSpeed} كم/س
-- احتمال الأمطار: \${weather.rainProbability}%
+- حرارة الجو: ${weather.airTemp}°م
+- رطوبة الهواء: ${weather.airHumidity}%
+- سرعة الرياح: ${weather.windSpeed} كم/س
+- احتمال الأمطار: ${weather.rainProbability}%
 `
         : "";
 
     const pipelineSection = pipelineMeta
       ? `
 بيانات المعالجة الخلفية:
-- العينات النظيفة: \${pipelineMeta.cleanCount ?? "—"}/${pipelineMeta.rawCount ?? "—"} (محذوف: ${pipelineMeta.removedCount ?? 0})
+- العينات النظيفة: ${pipelineMeta.cleanCount ?? "—"}/${pipelineMeta.rawCount ?? "—"} (محذوف: ${pipelineMeta.removedCount ?? 0})
 `
       : "";
 
@@ -99,16 +96,16 @@ export default async function handler(req, res) {
       ? `
 قواعد إلزامية للتفاعلات والبدائل (مفعّلة):
 - راعِ أن بعض الأسمدة ترفع الملوحة (EC) أو تغيّر (pH) أو تتداخل مع عناصر أخرى (مثل ارتباط الفوسفور بالترب القلوية، أو أثر اليوريا/نترات الأمونيوم على الملوحة والحموضة، أو أثر غسل الأملاح على فقدان عناصر ذائبة).
-- \${requireAlternatives ? 'إذا كان أي سماد أو منتج غير مناسب أو يفاقم معياراً آخر، اكتب صراحةً: "غير مناسب: <السبب> — البديل: <البديل الآمن>" ضمن عمود الحل المقترح.' : ""}
+- ${requireAlternatives ? 'إذا كان أي سماد أو منتج غير مناسب أو يفاقم معياراً آخر، اكتب صراحةً: "غير مناسب: <السبب> — البديل: <البديل الآمن>" ضمن عمود الحل المقترح.' : ""}
 - رتب المعالجات بحيث لا تتفاقم الملوحة أو القلوية، واذكر في عمود الكمية المناسبة الجرعة العملية والترتيب/التنبيه المختصر.
 `
       : "";
 
     const promptText = `
 هذه قراءات تربة من جهاز نَسغ (soilReadings):
-\${JSON.stringify(soil, null, 2)}
+${JSON.stringify(soil, null, 2)}
 
-\${plantName ? `نوع النبات: ${plantName}\n` : ""}
+${plantName ? `نوع النبات: ${plantName}\n` : ""}
 ${stage ? `مرحلة النمو الحالية: ${stage}\n` : ""}
 ${weatherSection}
 ${pipelineSection}
@@ -139,51 +136,51 @@ ${crossEffectRules}
       ],
     };
 
-    const MODELS = [
-      "gemini-flash-latest",
-      "gemini-2.5-flash",
-      "gemini-3.5-flash",
-      "gemini-3.1-flash-lite",
+    const CANDIDATES = [
+      { api: "v1beta", model: "gemini-2.5-flash" },
+      { api: "v1beta", model: "gemini-flash-latest" },
+      { api: "v1", model: "gemini-2.5-flash" },
     ];
 
-    const baseUrl = "https://generativelanguage.googleapis.com/v1/models";
-    let lastError = null;
+    const errors = [];
 
-    for (const model of MODELS) {
+    for (const cfg of CANDIDATES) {
       try {
-        const url = `${baseUrl}/${model}:generateContent?key=${apiKey}`;
-
+        const url = `https://generativelanguage.googleapis.com/${cfg.api}/models/${cfg.model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const response = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
 
-        const json = await response.json();
+        const json = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-          lastError = json.error || response.statusText;
+          errors.push({
+            model: `${cfg.api}/${cfg.model}`,
+            status: response.status,
+            message: json?.error?.message || response.statusText,
+          });
           continue;
         }
 
-        let text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-
+        let text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
         if (text) {
-          text = text.trim();
-          text = text.replace(/```html/gi, "").replace(/```/g, "").trim();
+          text = text.trim().replace(/```html/gi, "").replace(/```/g, "").trim();
           return res.status(200).send(text);
         }
-        lastError = "Empty response " + model;
+
+        errors.push({ model: `${cfg.api}/${cfg.model}`, message: "Empty response" });
       } catch (err) {
-        lastError = err.message;
+        errors.push({ model: `${cfg.api}/${cfg.model}`, message: err.message });
       }
     }
 
     return res
-      .status(500)
-      .send("Gemini failed on all models. Last error: " + JSON.stringify(lastError));
+      .status(502)
+      .send("Gemini failed: " + JSON.stringify(errors));
   } catch (err) {
-    return res.status(500).send("Server error: " + err.toString());
+    return res.status(500).send("Server error: " + (err?.message || String(err)));
   }
 }
 
@@ -200,12 +197,9 @@ function buildComparison(soil, targets) {
     { key: "n", label: "النيتروجين (N)", field: "n", unit: "mg/kg" },
     { key: "p", label: "الفوسفور (P)", field: "p", unit: "mg/kg" },
     { key: "k", label: "البوتاسيوم (K)", field: "k", unit: "mg/kg" },
-    { key: "shs", label: "مؤشر صحة التربة SHS", field: "shs", unit: "" },
-    { key: "humic", label: "مؤشر الهيوميك أسيد", field: "humic", unit: "" },
   ];
 
   const lines = [];
-
   for (const p of params) {
     const t = targets[p.key];
     const value = soil[p.field];
@@ -214,8 +208,7 @@ function buildComparison(soil, targets) {
     const vNum = Number(value);
     const min = Number(t.min);
     const max = Number(t.max);
-
-    if (isNaN(vNum) || isNaN(min) || isNaN(max) || max <= min) continue;
+    if (Number.isNaN(vNum) || Number.isNaN(min) || Number.isNaN(max) || max <= min) continue;
 
     let status = "مناسب";
     if (vNum < min) status = "نقص";
@@ -237,7 +230,6 @@ function buildComparisonFromSummary(statusSummary) {
   }
 
   const lines = [];
-
   for (const key of Object.keys(statusSummary)) {
     const info = statusSummary[key];
     if (!info) continue;
